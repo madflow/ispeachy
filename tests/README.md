@@ -54,7 +54,7 @@ CI builds first, runs `pnpm check`, then installs Chromium and runs browser test
 
 Install [Trivy](https://trivy.dev/latest/getting-started/installation/) to run `make -k security-scan`. The secret scan looks only at the committed `HEAD` snapshot, not Git history or uncommitted files. It reports file, line, and rule without printing matched values. The dependency scan reads the working copy of `pnpm-lock.yaml`, including development dependencies. Any detected secret or high/critical vulnerability fails its scan. Use a separate full-history secret scan before making a repository public.
 
-To scan the production Docker image locally, build it from a clean checkout with `docker build --target runtime --tag ispeachy:security-scan .`, then run `make security-image`. Set `TRIVY_IMAGE` to scan another locally built image. The GitHub Security workflow runs all three scans on pushes, pull requests, and a weekly schedule, without publishing an image or uploading raw scan reports.
+To scan the production Docker image locally, build it from a clean checkout with `docker build --target runtime --tag ispeachy:security-scan .`, then run `make security-image`. Set `TRIVY_IMAGE` to scan another locally built image. The GitHub Security workflow runs only the secret and dependency scans on pushes, pull requests, and a weekly schedule. It does not build or scan the Docker image or upload raw scan reports.
 
 ## Form-validation regressions
 

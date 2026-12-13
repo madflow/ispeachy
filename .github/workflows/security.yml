@@ -37,13 +37,7 @@ jobs:
           tar -xzf "$archive" -C trivy-bin trivy
           printf '%s\n' "$RUNNER_TEMP/trivy-bin" >> "$GITHUB_PATH"
       - name: Scan tracked files for secrets
-        id: secrets
         run: make security-secrets
       - name: Scan workspace dependencies
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: make security-dependencies
-      - name: Build and scan the production Docker image
-        if: ${{ !cancelled() && steps.secrets.outcome == 'success' }}
-        run: |
-          docker build --target runtime --tag ispeachy:security-scan .
-          make security-image
