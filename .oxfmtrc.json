@@ -1,0 +1,10 @@
+{
+  "ignorePatterns": [
+    "**/routeTree.gen.ts",
+    "**/dist/**",
+    "**/.wrangler/**",
+    "**/.output/**",
+    "**/.vitepress/cache/**",
+    "pnpm-lock.yaml"
+  ]
+}

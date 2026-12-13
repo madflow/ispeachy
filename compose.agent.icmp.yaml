@@ -1,0 +1,11 @@
+# Explicit opt-in: use together with compose.agent.yaml. No raw socket capability.
+services:
+  agent:
+    build:
+      target: agent-icmp-runtime
+    environment:
+      AGENT_ENABLE_ICMP: "true"
+    # Namespaced ICMP datagram sockets for the image's non-root group only.
+    # This does not grant CAP_NET_RAW, change host sysctls, or enable privileged mode.
+    sysctls:
+      net.ipv4.ping_group_range: "1000 1000"

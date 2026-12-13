@@ -1,0 +1,15 @@
+{
+  "globalPassThroughEnv": ["DO_NOT_TRACK", "WRANGLER_SEND_ERROR_REPORTS"],
+  "globalDependencies": ["packages/**/src/**", "tsconfig.json"],
+  "tasks": {
+    "build": {
+      "env": ["ISPEACHY_TARGET", "NODE_ENV"],
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", ".output/**", ".vitepress/dist/**", "src/routeTree.gen.ts"]
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck"],
+      "outputs": []
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreDependencies": ["cloudflare"],
+  "ignoreBinaries": ["openssl"],
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.ts", "*.config.ts", "tests/**/*.test.ts"],
+      "project": ["scripts/**/*.ts", "tests/**/*.ts", "*.ts"]
+    },
+    "apps/web": {
+      "entry": [
+        "src/routes/**/*.tsx",
+        "src/backend/cloudflare-runtime.ts",
+        "src/backend/node-runtime.ts",
+        "src/**/*.test.ts"
+      ],
+      "project": ["src/**/*.{ts,tsx,css}", "*.ts"]
+    },
+    "apps/agent": {
+      "project": ["src/**/*.ts"]
+    },
+    "apps/probe": {
+      "project": ["src/**/*.ts"]
+    },
+    "apps/docs": {},
+    "packages/*": {
+      "entry": ["src/{index,**/*.test}.{ts,tsx}"],
+      "project": ["src/**/*.{ts,tsx}"]
+    }
+  }
+}

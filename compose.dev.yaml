@@ -1,0 +1,57 @@
+name: ispeachy-dev
+services:
+  ispeachy:
+    build:
+      context: .
+      target: development
+    ports:
+      - "127.0.0.1:${DEV_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: development
+      DATABASE_PATH: /app/data/ispeachy.sqlite
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?Set ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Set ENCRYPTION_KEY}
+      MAX_MONITORS: ${MAX_MONITORS:-20}
+    volumes:
+      - ispeachy-data:/app/data
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    develop:
+      watch:
+        - action: sync
+          path: .
+          target: /app
+          initial_sync: true
+          ignore:
+            - node_modules/
+            - "**/node_modules/"
+            - "**/dist/"
+            - "**/.vitepress/cache/"
+            - "**/.vitepress/dist/"
+            - "**/.wrangler/"
+            - "**/.turbo/"
+            - data/
+            - test-results/
+            - playwright-report/
+            - .env*
+            - Dockerfile
+            - compose*.yaml
+            - package.json
+            - pnpm-lock.yaml
+            - pnpm-workspace.yaml
+        - action: rebuild
+          path: package.json
+        - action: rebuild
+          path: pnpm-lock.yaml
+        - action: rebuild
+          path: pnpm-workspace.yaml
+        - action: rebuild
+          path: Dockerfile
+volumes:
+  ispeachy-data:

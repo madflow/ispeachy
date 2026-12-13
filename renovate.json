@@ -1,0 +1,11 @@
+{
+  "extends": ["config:recommended"],
+  "rangeStrategy": "pin",
+  "enabledManagers": ["npm", "dockerfile", "github-actions"],
+  "packageRules": [
+    {
+      "matchPackageNames": ["node"],
+      "allowedVersions": ">=26.12.1"
+    }
+  ]
+}

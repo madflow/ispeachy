@@ -1,0 +1,47 @@
+{
+  "name": "@ispeachy/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 3000",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "start": "node server.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "catalog:",
+    "@hono/node-server": "catalog:",
+    "@ispeachy/auth": "workspace:*",
+    "@ispeachy/contracts": "workspace:*",
+    "@ispeachy/db": "workspace:*",
+    "@ispeachy/domain": "workspace:*",
+    "@ispeachy/notifications": "workspace:*",
+    "@ispeachy/probes": "workspace:*",
+    "@ispeachy/ui": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-router": "catalog:",
+    "@tanstack/react-start": "catalog:",
+    "better-sqlite3": "catalog:",
+    "drizzle-orm": "catalog:",
+    "hono": "catalog:",
+    "lucide-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "recharts": "catalog:",
+    "tw-animate-css": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "catalog:",
+    "@cloudflare/workers-types": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "@types/better-sqlite3": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "shadcn": "catalog:",
+    "tailwindcss": "catalog:",
+    "vite": "catalog:",
+    "wrangler": "catalog:"
+  }
+}

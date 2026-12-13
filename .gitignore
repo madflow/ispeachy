@@ -1,0 +1,27 @@
+node_modules/
+.pnpm-store/
+.env
+.env.*
+!.env.example
+!.env.cloudflare.example
+!.env.docker.dev.example
+!.env.docker.prod.example
+.dev.vars
+.wrangler/
+dist/
+.output/
+.tanstack/
+.turbo/
+coverage/
+playwright-report/
+test-results/
+data/
+# Agent credentials/locks must not be committed even with a custom in-repository state directory.
+**/credential.json
+**/agent.lock
+**/.credential-*
+*.sqlite*
+apps/web/src/routeTree.gen.ts
+apps/docs/.vitepress/cache/
+apps/docs/.vitepress/dist/
+.agents

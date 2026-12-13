@@ -1,0 +1,26 @@
+name: CI
+on: [push, pull_request]
+env:
+  DO_NOT_TRACK: "1"
+  WRANGLER_SEND_ERROR_REPORTS: "false"
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.0
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # TanStack Start generates routeTree.gen.ts, needed by Knip and TypeScript.
+      - run: pnpm build
+      - run: pnpm check
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v7.0.2
+        if: failure()
+        with:
+          name: browser-test-artifacts
+          path: test-results/

@@ -1,0 +1,30 @@
+import { defineConfig } from "vitepress";
+export default defineConfig({
+  title: "Ispeachy",
+  description: "Self-hosted uptime monitoring",
+  base: "/docs/",
+  themeConfig: {
+    search: { provider: "local" },
+    sidebar: [
+      { text: "Getting started", link: "/" },
+      { text: "HTTP & push monitors", link: "/monitors" },
+      { text: "API & automation", link: "/api" },
+      { text: "Deployment", link: "/deployment" },
+      { text: "Operations & security", link: "/operations" },
+      { text: "Outbound agents", link: "/agents" },
+      { text: "Form validation", link: "/validation" },
+      { text: "Maintenance schedules", link: "/maintenance" },
+      { text: "HTTP JSON assertions", link: "/http-json" },
+      { text: "TCP monitoring", link: "/tcp" },
+      { text: "DNS monitoring", link: "/dns" },
+      { text: "TLS monitoring", link: "/tls" },
+      { text: "WebSocket monitoring", link: "/websocket" },
+      { text: "ICMP ping (opt-in agent)", link: "/icmp" },
+      { text: "Alert dependencies", link: "/dependencies" },
+      { text: "Monitor organization", link: "/organization" },
+      { text: "Status badges", link: "/badges" },
+      { text: "Public page metrics", link: "/metrics" },
+      { text: "English / German UI", link: "/localization" },
+    ],
+  },
+});

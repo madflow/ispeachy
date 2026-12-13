@@ -1,0 +1,21 @@
+{
+  "name": "@ispeachy/probes",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./worker-tcp": "./src/worker-tcp.ts",
+    "./doh": "./src/doh.ts",
+    "./node": "./src/node.ts",
+    "./icmp": "./src/icmp.ts",
+    "./egress": "./src/egress.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ispeachy/contracts": "workspace:*",
+    "ipaddr.js": "catalog:",
+    "ws": "catalog:"
+  }
+}

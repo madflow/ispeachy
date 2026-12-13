@@ -1,0 +1,22 @@
+{
+  "$schema": "https://ui.shadcn.com/schema.json",
+  "style": "base-sera",
+  "rsc": false,
+  "tsx": true,
+  "tailwind": {
+    "css": "../../apps/web/src/styles.css",
+    "baseColor": "neutral",
+    "cssVariables": true
+  },
+  "aliases": {
+    "components": "@ispeachy/ui",
+    "utils": "@ispeachy/ui/utils",
+    "ui": "@ispeachy/ui",
+    "lib": "@ispeachy/ui",
+    "hooks": "@ispeachy/ui"
+  },
+  "iconLibrary": "lucide",
+  "menuColor": "default",
+  "menuAccent": "subtle",
+  "rtl": false
+}

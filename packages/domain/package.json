@@ -1,0 +1,16 @@
+{
+  "name": "@ispeachy/domain",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ispeachy/contracts": "workspace:*",
+    "@ispeachy/db": "workspace:*",
+    "drizzle-orm": "catalog:"
+  }
+}
