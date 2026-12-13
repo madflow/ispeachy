@@ -4,18 +4,23 @@ test("administrator configures TLS thresholds, sees advisory warnings and select
   page,
 }) => {
   const warning = "TLS expiry warning: certificate expires in 20 days";
+  const observation = { status: "up", message: warning };
   await page.route("**/api/v1/monitors", async (route) => {
     if (route.request().method() !== "GET") return route.continue();
     const response = await route.fetch();
-    const body = (await response.json()) as {
-      items: { name: string; status: string; message: string }[];
-    };
+    if (!response.ok()) return route.fulfill({ response });
+    const body = (await response.json()) as { items: { name: string }[] };
     for (const monitor of body.items)
-      if (monitor.name === "TLS browser service") {
-        monitor.status = "up";
-        monitor.message = warning;
-      }
+      if (monitor.name === "TLS browser service") Object.assign(monitor, observation);
     return route.fulfill({ response, json: body });
+  });
+  await page.route(/\/api\/v1\/monitors\/[^/?]+$/, async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    if (!response.ok()) return route.fulfill({ response });
+    const monitor = (await response.json()) as { name: string };
+    if (monitor.name === "TLS browser service") Object.assign(monitor, observation);
+    return route.fulfill({ response, json: monitor });
   });
   await page.goto("/");
   await page.getByLabel("Email", { exact: true }).fill("admin@example.com");
@@ -66,7 +71,9 @@ test("administrator configures TLS thresholds, sees advisory warnings and select
   await expect(page.getByRole("dialog")).not.toBeVisible();
   await expect(page.getByText(warning, { exact: true })).toBeVisible();
   await page.getByRole("link", { name: /TLS browser service TLS/ }).click();
-  await expect(page.getByText(warning, { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("status").and(page.getByText(warning, { exact: true })),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByLabel("Host", { exact: true })).toHaveValue("service.example.com");
   await expect(page.getByLabel("Expiry warning (days)", { exact: true })).toHaveValue("45");
