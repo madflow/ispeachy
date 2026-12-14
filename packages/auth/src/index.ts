@@ -1,3 +1,5 @@
+import { apiKey } from "@better-auth/api-key";
+import { twoFactor } from "better-auth/plugins/two-factor";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { user, type Database } from "@ispeachy/db";
@@ -6,6 +8,14 @@ export function createAuth(db: Database, config: AuthConfig) {
   if (config.secret.length < 32)
     throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters");
   return betterAuth({
+    plugins: [
+      twoFactor({ issuer: "Ispeachy" }),
+      apiKey({
+        defaultPrefix: "isp_",
+        enableSessionForAPIKeys: false,
+        rateLimit: { enabled: true, timeWindow: 60000, maxRequests: 60 },
+      }),
+    ],
     appName: "Ispeachy",
     baseURL: config.url,
     secret: config.secret,

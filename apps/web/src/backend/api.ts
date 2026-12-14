@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { and, desc, eq, sql, or, lte, lt } from "drizzle-orm";
 import {
+  apikey,
   monitors,
   channels,
   statusPages,
@@ -11,6 +12,7 @@ import {
   rateLimit,
 } from "@ispeachy/db";
 import {
+  apiKeyInput,
   supportsExecutorConfig,
   monitorInput,
   monitorMutationInput,
@@ -77,8 +79,13 @@ function view(m: typeof monitors.$inferSelect, maint = false): MonitorView {
     agentId: m.agentId,
   };
 }
+function readResource(path: string) {
+  if (path === "/api/v1/monitors") return "monitors";
+  if (path === "/api/v1/incidents") return "incidents";
+  if (/^\/api\/v1\/monitors\/[^/]+\/history$/.test(path)) return "history";
+}
 export function createApi(rt: Runtime) {
-  const app = new Hono();
+  const app = new Hono<{ Variables: { adminId: string; automation?: boolean } }>();
   app.use(
     "*",
     bodyLimit({
@@ -115,12 +122,46 @@ export function createApi(rt: Runtime) {
   app.get("/api/health", (c) => c.json({ ok: true }));
   app.on(["GET", "POST"], "/api/auth/*", async (c) => {
     const path = new URL(c.req.url).pathname;
-    // Explicit allowlist: no signup, verification, recovery, account mutation, or OTP routes.
-    if (!["/api/auth/sign-in/email", "/api/auth/sign-out", "/api/auth/get-session"].includes(path))
+    c.header("Cache-Control", "no-store");
+    if (
+      ![
+        "/api/auth/sign-in/email",
+        "/api/auth/sign-out",
+        "/api/auth/get-session",
+        "/api/auth/two-factor/enable",
+        "/api/auth/two-factor/disable",
+        "/api/auth/two-factor/verify-totp",
+        "/api/auth/two-factor/verify-backup-code",
+      ].includes(path)
+    )
       return c.json({ error: { code: "NOT_FOUND", message: "Not found" } }, 404);
     return rt.auth.handler(c.req.raw);
   });
   app.use("/api/v1/*", async (c, next) => {
+    c.header("Cache-Control", "no-store");
+    const authorization = c.req.header("authorization");
+    if (authorization !== undefined) {
+      // Never retry with the browser cookie when a key is refused.
+      const token = /^Bearer (\S+)$/i.exec(authorization)?.[1];
+      if (!token?.startsWith("isp_"))
+        return c.json({ error: { code: "UNAUTHORIZED", message: "Invalid API key" } }, 401);
+      const resource = c.req.method === "GET" && readResource(c.req.path);
+      if (!resource) return c.json({ error: { code: "FORBIDDEN", message: "Access denied" } }, 403);
+      const result = await rt.auth.api.verifyApiKey({
+        body: { key: token, permissions: { [resource]: ["read"] } },
+      });
+      if (result.error?.code === "RATE_LIMITED")
+        return c.json({ error: { code: "RATE_LIMITED", message: "Too many requests" } }, 429);
+      if (
+        !result.valid ||
+        !result.key ||
+        result.key.referenceId !==
+          (await rt.store.db.query.user.findFirst({ columns: { id: true } }))?.id
+      )
+        return c.json({ error: { code: "UNAUTHORIZED", message: "Invalid API key" } }, 401);
+      c.set("automation", true);
+      return next();
+    }
     const session = await rt.auth.api.getSession({ headers: c.req.raw.headers });
     if (!session)
       return c.json({ error: { code: "UNAUTHORIZED", message: "Sign in required" } }, 401);
@@ -132,7 +173,7 @@ export function createApi(rt: Runtime) {
       c.req.header("origin") !== new URL(rt.origin).origin
     )
       return c.json({ error: { code: "ORIGIN", message: "Untrusted origin" } }, 403);
-    c.header("Cache-Control", "no-store");
+    c.set("adminId", admin.id);
     await next();
   });
   const body = async <T>(c: { req: { raw: Request } }, schema: z.ZodType<T>) => {
@@ -141,6 +182,47 @@ export function createApi(rt: Runtime) {
       throw new z.ZodError([{ code: "custom", path: [], message: "Request too large" }]);
     return schema.parse(JSON.parse(text));
   };
+  app.post("/api/v1/api-keys", async (c) => {
+    const { name, scopes, days } = await body(c, apiKeyInput);
+    const created = await rt.auth.api.createApiKey({
+      body: {
+        userId: c.get("adminId"),
+        name,
+        expiresIn: days * 86400,
+        permissions: Object.fromEntries(scopes.map((scope) => [scope.split(":")[0], ["read"]])),
+      },
+    });
+    return c.json({ id: created.id, key: created.key, expiresAt: created.expiresAt }, 201);
+  });
+  app.get("/api/v1/api-keys", async (c) => {
+    const rows = await rt.store.db
+      .select({
+        id: apikey.id,
+        name: apikey.name,
+        permissions: apikey.permissions,
+        expiresAt: apikey.expiresAt,
+        lastRequest: apikey.lastRequest,
+      })
+      .from(apikey)
+      .where(eq(apikey.referenceId, c.get("adminId")))
+      .orderBy(desc(apikey.createdAt))
+      .all();
+    return c.json({
+      items: rows.map(({ permissions, ...row }) => ({
+        ...row,
+        scopes: Object.keys(JSON.parse(permissions ?? "{}")).map((name) => name + ":read"),
+      })),
+    });
+  });
+  app.delete("/api/v1/api-keys/:id", async (c) => {
+    const deleted = await rt.store.db
+      .delete(apikey)
+      .where(and(eq(apikey.id, c.req.param("id")), eq(apikey.referenceId, c.get("adminId"))))
+      .returning({ id: apikey.id })
+      .get();
+    if (!deleted) return c.json({ error: { code: "NOT_FOUND", message: "Not found" } }, 404);
+    return c.json({ ok: true });
+  });
   const executionGuard = (type: string, agentId: string | null) =>
     monitorExecutionGuard(type, agentId, rt.applicationProtocols ?? ["http", "http-json"]);
   const executionAllowed = async (type: string, agentId: string | null) => {
@@ -242,7 +324,12 @@ export function createApi(rt: Runtime) {
       .all();
     return c.json({
       items: await Promise.all(
-        rows.map(async (m) => view(m, await maintenanceFor(rt.store, m.id, Date.now()))),
+        rows.map(async (m) => {
+          const item = view(m, await maintenanceFor(rt.store, m.id, Date.now()));
+          if (!c.get("automation")) return item;
+          const { id, name, type, status, paused, latency, lastChecked, interval } = item;
+          return { id, name, type, status, paused, latency, lastChecked, interval };
+        }),
       ),
     });
   });
@@ -532,16 +619,24 @@ export function createApi(rt: Runtime) {
       }),
     ),
   );
-  app.get("/api/v1/incidents", async (c) =>
-    c.json({
-      items: await rt.store.db
-        .select()
-        .from(incidents)
-        .orderBy(desc(incidents.startedAt))
-        .limit(100)
-        .all(),
-    }),
-  );
+  app.get("/api/v1/incidents", async (c) => {
+    const rows = await rt.store.db
+      .select()
+      .from(incidents)
+      .orderBy(desc(incidents.startedAt))
+      .limit(100)
+      .all();
+    return c.json({
+      items: c.get("automation")
+        ? rows.map(({ id, monitorId, startedAt, resolvedAt }) => ({
+            id,
+            monitorId,
+            startedAt,
+            resolvedAt,
+          }))
+        : rows,
+    });
+  });
   app.get("/api/v1/channels", async (c) =>
     c.json({
       items: await rt.store.db
@@ -904,6 +999,7 @@ export function createApi(rt: Runtime) {
   });
   app.get("/api/v1/openapi.json", (c) => {
     const schemas: Record<string, z.ZodType> = {
+      "/api/v1/api-keys": apiKeyInput,
       "/api/v1/agents": agentCreateInput,
       "/api/v1/monitors/{id}/agent": agentAssignmentInput,
       "/api/v1/monitors/{id}/dependencies": monitorDependenciesInput,
@@ -922,6 +1018,7 @@ export function createApi(rt: Runtime) {
       if (!route.path.startsWith("/api/v1/") || route.method === "ALL") continue;
       const path = route.path.replace(/:([a-zA-Z]+)/g, "{$1}"),
         method = route.method.toLowerCase();
+      const resource = method === "get" && readResource(path);
       const requestSchema =
         method === "patch" && path === "/api/v1/maintenance/{id}"
           ? maintenanceEnabledInput
@@ -936,7 +1033,8 @@ export function createApi(rt: Runtime) {
       paths[path][method] = {
         operationId: method + "_" + path.replace(/[^a-z0-9]/gi, "_"),
         parameters,
-        security: [{ session: [] }],
+        security: resource ? [{ session: [] }, { bearer: [] }] : [{ session: [] }],
+        ...(resource ? { description: "API key scope: " + resource + ":read" } : {}),
         ...(["post", "put", "patch"].includes(method) && requestSchema
           ? {
               requestBody: {
@@ -965,6 +1063,7 @@ export function createApi(rt: Runtime) {
       info: { title: "Ispeachy API", version: "0.1.0" },
       components: {
         securitySchemes: {
+          bearer: { type: "http", scheme: "bearer" },
           session: { type: "apiKey", in: "cookie", name: "better-auth.session_token" },
         },
       },

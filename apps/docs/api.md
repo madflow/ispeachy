@@ -2,11 +2,33 @@
 
 Use the administrator API for configuration and private monitoring data. For read-only access to published results, use `GET /api/public/status/:slug` or [Prometheus metrics](metrics.md) without signing in.
 
+## Read-only automation
+
+In **Settings → API keys**, enter a name (1–32 characters), choose a lifetime (1–365 days) and grant only the needed permissions. Save the key in your secret manager before dismissing it. Only the hash is used for verification. Send the key over HTTPS, never in URLs or logs.
+
+| Permission       | Allowed GET request            | Response                                                               |
+| ---------------- | ------------------------------ | ---------------------------------------------------------------------- |
+| `monitors:read`  | `/api/v1/monitors`             | Up to 100 summaries without configuration, messages, tags or agent IDs |
+| `history:read`   | `/api/v1/monitors/:id/history` | Check samples and uptime; optional `?aggregate=hourly`                 |
+| `incidents:read` | `/api/v1/incidents`            | Up to 100 incident IDs, monitor IDs and timestamps, without messages   |
+
+Example with `ORIGIN` set to the installation URL and `ISPEACHY_API_KEY` supplied by a secret manager. Keep shell tracing off:
+
+```bash
+printf 'Authorization: Bearer %s\n' "$ISPEACHY_API_KEY" |
+  curl --fail --silent --show-error --header @- "$ORIGIN/api/v1/monitors"
+```
+
+A key cannot change data, read individual monitor configurations, or manage other keys. Do not mix authorization headers with session cookies. A refused key never falls back to a cookie. Check the key, expiry and scope on **401**, the method and path on **403**, and back off on **429** (60 requests per minute per key).
+
+To rotate, create a replacement, update clients, then revoke the old key in Settings. Revoke a lost key immediately. With an administrator session, use `GET /api/v1/api-keys` for metadata, `POST /api/v1/api-keys` with `{"name":"Reports","days":30,"scopes":["history:read"]}` for a one-time `key` and `id`, or `DELETE /api/v1/api-keys/:id` to revoke. Creation is not idempotent: if the response is lost, list and revoke the unused key before retrying.
+
 ## Authenticate
 
-Use the installation origin, such as `https://monitor.example.com`, **without** `/docs/`. Send requests only to the intended installation. The administrator session has full control; there is no separate read-only administrator token.
+Use the installation origin, such as `https://monitor.example.com`, **without** `/docs/`. Send requests only to the intended installation. The administrator session has full control. Prefer a scoped key for unattended reads.
 
 1. `POST /api/auth/sign-in/email` with `Content-Type: application/json`, the application `Origin` header and a JSON object containing `email` and `password`. Obtain credentials from a secret store, not from chat or command-line arguments.
+   If the response contains `twoFactorRedirect: true`, keep the challenge cookies and post `{"code":"…"}` to `/api/auth/two-factor/verify-totp` or `/api/auth/two-factor/verify-backup-code` with the same origin. Use the resulting session cookies, not the challenge cookies.
 2. Retain the session cookies in a private cookie jar and send them on `/api/v1/*` requests. On writes, include `Origin` matching the configured application origin exactly, including any nonstandard port. Send JSON bodies as `application/json`.
 3. When finished with a dedicated automation session, `POST /api/auth/sign-out` with the same cookies and origin, then discard the jar.
 

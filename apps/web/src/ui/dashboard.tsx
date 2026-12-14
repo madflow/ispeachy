@@ -1,5 +1,6 @@
 import { percent, dateTime, clockTime, translate, type Language } from "../lib/i18n";
 import { useI18n } from "./i18n";
+import { AccountSecurity } from "./account-security";
 import { Preferences } from "./preferences";
 import { useEffect, useRef, useState } from "react";
 import { formatLatency } from "../lib/format";
@@ -171,10 +172,32 @@ function Login() {
   const { t } = useI18n();
 
   const client = useQueryClient();
+  const [challenge, setChallenge] = useState(false);
   const signIn = useMutation({
-    mutationFn: async (form: FormData) =>
-      post("/api/auth/sign-in/email", { email: form.get("email"), password: form.get("password") }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["session"] }),
+    gcTime: 0,
+    mutationFn: async (form: FormData) => {
+      if (challenge) {
+        const code = String(form.get("code")).trim();
+        await post(
+          "/api/auth/two-factor/" + (/^\d{6}$/.test(code) ? "verify-totp" : "verify-backup-code"),
+          { code },
+        );
+        return false;
+      }
+      const result = await post<{ twoFactorRedirect?: boolean }>("/api/auth/sign-in/email", {
+        email: form.get("email"),
+        password: form.get("password"),
+      });
+      return !!result.twoFactorRedirect;
+    },
+    onSuccess: (required) => {
+      if (required) {
+        setChallenge(true);
+        signIn.reset();
+        return;
+      }
+      return client.invalidateQueries({ queryKey: ["session"] });
+    },
   });
   return (
     <main className="grid min-h-svh w-full place-items-center px-6">
@@ -200,8 +223,26 @@ function Login() {
             }}
             className="space-y-5"
           >
-            <Field label={t("Email")} name="email" type="email" required />
-            <Field label={t("Password")} name="password" type="password" required />
+            {challenge ? (
+              <Field label={t("Authenticator or recovery code")} name="code" required />
+            ) : (
+              <>
+                <Field label={t("Email")} name="email" type="email" required />
+                <Field label={t("Password")} name="password" type="password" required />
+              </>
+            )}
+            {challenge && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setChallenge(false);
+                  signIn.reset();
+                }}
+              >
+                {t("Cancel")}
+              </Button>
+            )}
             <ErrorNote error={signIn.error} />
             <Button type="submit" size="lg" className="w-full" disabled={signIn.isPending}>
               {signIn.isPending ? t("Signing in…") : t("Sign in")}
@@ -220,7 +261,8 @@ export function Dashboard({ tab, monitorId }: { tab: Tab; monitorId?: string }) 
   const navigate = useNavigate();
   const session = useQuery({
     queryKey: ["session"],
-    queryFn: () => api<{ user: { email: string } } | null>("/api/auth/get-session"),
+    queryFn: () =>
+      api<{ user: { email: string; twoFactorEnabled: boolean } } | null>("/api/auth/get-session"),
     retry: false,
   });
   const [tagFilter, setTagFilter] = useState("all"),
@@ -695,7 +737,7 @@ export function Dashboard({ tab, monitorId }: { tab: Tab; monitorId?: string }) 
           {tab === "Maintenance" && <MaintenanceList monitors={items} />}
           {tab === "Incidents" && <IncidentList monitors={items} />}
           {tab === "Agents" && <AgentsPanel />}
-          {tab === "Settings" && <SettingsPanel />}
+          {tab === "Settings" && <SettingsPanel enabled={session.data.user.twoFactorEnabled} />}
         </div>
       </SidebarInset>
       <Dialog
@@ -2147,7 +2189,7 @@ function IncidentList({ monitors }: { monitors: MonitorView[] }) {
     </div>
   );
 }
-function SettingsPanel() {
+function SettingsPanel({ enabled }: { enabled: boolean }) {
   const { t } = useI18n();
 
   const settings = useQuery({
@@ -2160,6 +2202,8 @@ function SettingsPanel() {
   return (
     <Card className="py-0">
       <CardContent className="space-y-6 p-6">
+        <AccountSecurity enabled={enabled} />
+        <Separator />
         <h2 className="font-medium">{t("Limits and retention")}</h2>
         <dl className="grid grid-cols-2 gap-4 text-sm">
           <dt>{t("Monitor capacity")}</dt>

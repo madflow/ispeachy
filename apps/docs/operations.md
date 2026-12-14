@@ -8,6 +8,14 @@
 
 Use environment secrets, not committed passwords. Bootstrap only creates a missing account; deployment does not reset an existing password. For Node/SQLite, reset explicitly with `node --env-file=.env --import tsx scripts/admin.ts --reset`; this revokes sessions. For Cloudflare, the internal `scripts/cloudflare-admin.ts --reset` helper requires credentials in its environment plus an explicit `ISPEACHY_CF_CONFIG` JSON file, `ISPEACHY_CF_DATABASE` binding/name, and matching `CLOUDFLARE_ACCOUNT_ID`. That configuration must contain the actual provisioned D1 ID, never the source Wrangler placeholder. The helper does not load `.env.cloudflare` itself and has no implicit/local database fallback. Normal Cloudflare bootstrap runs through `pnpm deploy:cf`, not a separate setup step. No password-reset email, public signup, organizations, invitations, or mailing is implemented.
 
+### Two-factor login
+
+After applying the database migrations, existing accounts still use password login. In **Settings → Two-factor authentication**, enter your password, then add the displayed setup key to an authenticator app as a time-based code. Store the recovery codes separately from the device. Confirm with a six-digit code to activate protection. Keep `BETTER_AUTH_SECRET` with your protected backup: it encrypts the authenticator secret and recovery codes.
+
+If the device is lost, enter a saved recovery code instead of the authenticator code after password login. Each recovery code works once. Disable two-factor authentication with your password in Settings and set it up again with a new device and new recovery codes. A password reset does not disable two-factor authentication or revoke [automation keys](api.md#read-only-automation). Without a device, remaining code or signed-in session there is no self-service recovery.
+
+### Configuration encryption
+
 Monitor and provider configurations use AES-GCM with a versioned ciphertext envelope. Back up ENCRYPTION_KEY independently with the database. Losing it loses access to encrypted configurations. Automatic key rotation is not implemented.
 
 ## Outbound checks

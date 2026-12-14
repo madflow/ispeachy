@@ -107,18 +107,18 @@ Source: [Kuma notification provider imports](https://github.com/louislam/uptime-
 
 ## Administration, API and portability
 
-| Capability                                            | Status      | Boundary                                                                                      |
-| ----------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------- |
-| Administrator authentication                          | Implemented | Provisioned account, password login, sessions and explicit operator reset                     |
-| Two-factor authentication                             | Missing     | No second factor or recovery codes                                                            |
-| [REST API and discovery](apps/docs/api.md)            | Implemented | Administrator session, Origin checks on writes, generated OpenAPI and public status endpoints |
-| Scoped automation API keys                            | Missing     | Monitoring credentials do not authorize administrator requests                                |
-| Inventory pagination                                  | Missing     | Monitor list returns at most 100 records                                                      |
-| [Backup and restore](apps/docs/operations.md#backups) | Implemented | SQLite operator tools; D1 uses Cloudflare tooling                                             |
-| Portable configuration import/export                  | Missing     | Database backups are not configuration exchange files                                         |
-| Kuma migration                                        | Missing     | No version-specific importer                                                                  |
-| [Localization](apps/docs/localization.md)             | Partial     | English and German interface, not the full upstream catalog                                   |
-| [Accessible form validation](apps/docs/validation.md) | Implemented | Inline errors, field paths, summaries and focus management; no certification implied          |
+| Capability                                                            | Status      | Boundary                                                                                      |
+| --------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------------------- |
+| Administrator authentication                                          | Implemented | Provisioned account, password login, sessions and explicit operator reset                     |
+| [Two-factor authentication](apps/docs/operations.md#two-factor-login) | Implemented | Optional authenticator app and single-use recovery codes                                      |
+| [REST API and discovery](apps/docs/api.md)                            | Implemented | Administrator session, Origin checks on writes, generated OpenAPI and public status endpoints |
+| [Scoped automation API keys](apps/docs/api.md#read-only-automation)   | Implemented | Revocable read scopes for inventory, history and incidents; no writes                         |
+| Inventory pagination                                                  | Missing     | Monitor list returns at most 100 records                                                      |
+| [Backup and restore](apps/docs/operations.md#backups)                 | Implemented | SQLite operator tools; D1 uses Cloudflare tooling                                             |
+| Portable configuration import/export                                  | Missing     | Database backups are not configuration exchange files                                         |
+| Kuma migration                                                        | Missing     | No version-specific importer                                                                  |
+| [Localization](apps/docs/localization.md)                             | Partial     | English and German interface, not the full upstream catalog                                   |
+| [Accessible form validation](apps/docs/validation.md)                 | Implemented | Inline errors, field paths, summaries and focus management; no certification implied          |
 
 ## Ispeachy deployment and agent capabilities
 

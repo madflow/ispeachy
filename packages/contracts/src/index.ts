@@ -12,6 +12,13 @@ export type { JsonAssertion } from "./http-json";
 export { summarizeTls, type TlsResult } from "./tls";
 import { dnsNameInput, dnsRecordInput, dnsResolverInput, validDnsExpected } from "./dns";
 
+export const apiKeyScopes = ["monitors:read", "history:read", "incidents:read"] as const;
+export const apiKeyInput = z.strictObject({
+  name: z.string().trim().min(1).max(32),
+  scopes: z.array(z.enum(apiKeyScopes)).min(1).max(apiKeyScopes.length),
+  days: z.number().int().min(1).max(365),
+});
+
 function hasHttpProtocol(value: string) {
   try {
     return ["http:", "https:"].includes(new URL(value).protocol);

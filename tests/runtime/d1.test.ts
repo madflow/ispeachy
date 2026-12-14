@@ -132,6 +132,23 @@ it("supports Better Auth provisioning and password login on D1", async () => {
   );
   expect(response.status).toBe(200);
   expect(response.headers.get("set-cookie")).toContain("session_token");
+  const auth = createAuth(store.db, config);
+  const admin = (await store.db.query.user.findFirst())!;
+  const permissions = { monitors: ["read"] };
+  const created = await auth.api.createApiKey({
+    body: { userId: admin.id, name: "Reader", permissions, expiresIn: 86400 },
+  });
+  expect((await auth.api.verifyApiKey({ body: { key: created.key, permissions } })).valid).toBe(
+    true,
+  );
+  const headers = new Headers({
+    cookie: response.headers
+      .getSetCookie()
+      .map((s) => s.split(";")[0])
+      .join("; "),
+  });
+  const setup = await auth.api.enableTwoFactor({ headers, body: { password } });
+  expect(setup.method === "totp" && setup.backupCodes.length > 0).toBe(true);
 });
 it("uses the same check pipeline on D1", async () => {
   const m = await addMonitor(store);

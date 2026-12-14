@@ -26,6 +26,8 @@ Each setup below starts by copying its own environment file. **Edit the copy bef
 
 Use separate secrets for development and production. Keep the keys stable across upgrades and back them up separately from the database. Startup or deployment creates the administrator but never overwrites an existing password.
 
+After signing in, use **Settings** to enable [two-factor login](apps/docs/operations.md#two-factor-login) or issue [read-only API keys](apps/docs/api.md#read-only-automation).
+
 ## Deploy on Cloudflare
 
 > [!NOTE]

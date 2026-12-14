@@ -13,12 +13,18 @@ async function expectNoPreferences(dialog: import("@playwright/test").Locator) {
     dialog.getByRole("combobox", { name: /^(Language \/ Sprache|Theme|Design)$/ }),
   ).toHaveCount(0);
 }
-test("Settings shows only capacity and retention in both languages", async ({ page }) => {
+test("Settings supports keyboard API key management and shows limits in both languages", async ({
+  page,
+}) => {
   await page.goto("/settings");
   await page.getByLabel("Email", { exact: true }).fill("admin@example.com");
   await page.getByLabel("Password", { exact: true }).fill("e2e-admin-password-123");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 
+  await expect(page.getByRole("heading", { name: "Two-factor authentication" })).toBeVisible();
+  const keyName = page.getByLabel("Name", { exact: true });
+  await keyName.fill("Keyboard test");
+  await page.getByRole("checkbox", { name: "monitors:read" }).press("Space");
   const terms = page.getByRole("main").locator("dl dt");
   await expect(page.getByRole("heading", { name: "Limits and retention" })).toBeVisible();
   await expect(terms).toHaveText([
@@ -29,6 +35,14 @@ test("Settings shows only capacity and retention in both languages", async ({ pa
   ]);
 
   await language(page, "Deutsch");
+  await expect(page.getByRole("heading", { name: "Zwei-Faktor-Authentifizierung" })).toBeVisible();
+  await expect(keyName).toHaveValue("Keyboard test");
+  await page.getByRole("button", { name: "Schlüssel erstellen" }).press("Enter");
+  await page.getByRole("button", { name: "Schließen", exact: true }).press("Enter");
+  const revoke = page.getByRole("button", { name: "Keyboard test widerrufen" });
+  page.once("dialog", (dialog) => dialog.accept());
+  await revoke.press("Enter");
+  await expect(revoke).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Kapazität und Aufbewahrung" })).toBeVisible();
   await expect(terms).toHaveText([
     "Monitorkapazität",

@@ -3,7 +3,8 @@ import { ExecutionError } from "../../../packages/probes/src/index";
 import { createApi } from "../../../apps/web/src/backend/api";
 import { fixture } from "../../../tests/support/database";
 import { authenticated } from "../../../tests/support/auth";
-import { email, secret, key } from "../../../tests/support/constants";
+import { symmetricDecrypt } from "better-auth/crypto";
+import { email, secret, key, password, origin } from "../../../tests/support/constants";
 import { addMonitor } from "../../../tests/support/monitors";
 import { createAuth } from "../../../packages/auth/src/index";
 import { maintenance } from "../../../packages/db/src/schema";
@@ -30,6 +31,7 @@ async function client(capacity = 20) {
     store,
     app,
     rt,
+    cookie,
     request: (path: string, method = "GET", data?: unknown) =>
       app.request("http://localhost:3000" + path, {
         method,
@@ -39,6 +41,99 @@ async function client(capacity = 20) {
   };
 }
 describe("API/auth", () => {
+  it("scopes keys without granting a session or leaking configuration", async () => {
+    const { app, request, store, cookie } = await client();
+    const monitor = await addMonitor(store);
+    const path = "/api/v1/api-keys";
+    const create = async (scopes: string[]) =>
+      request(path, "POST", { name: "Reader", days: 30, scopes });
+    expect((await create(["monitors:write"])).status).toBe(400);
+    const response = await create(["monitors:read"]);
+    expect(response.status).toBe(201);
+    const { key, id } = (await response.json()) as { key: string; id: string };
+    const read = (route: string, token = key, method = "GET") =>
+      app.request(origin + "/api/v1/" + route, {
+        method,
+        headers: { authorization: "Bearer " + token, cookie, origin },
+      });
+    const inventory = await app.request("/api/v1/monitors", {
+      headers: { authorization: "Bearer " + key },
+    });
+    expect(inventory.status).toBe(200);
+    const data = (await inventory.json()) as { items: Record<string, unknown>[] };
+    expect(data.items[0]?.id).toBe(monitor.id);
+    expect(data.items[0]).not.toHaveProperty("message");
+    expect(data.items[0]).not.toHaveProperty("config");
+    const history = "monitors/" + monitor.id + "/history";
+    expect((await read(history)).status).toBe(401);
+    expect((await read("monitors", key, "POST")).status).toBe(403);
+    for (const route of ["monitors/" + monitor.id, "channels", "api-keys", "settings"])
+      expect((await read(route)).status).toBe(403);
+    const other = (await (await create(["history:read", "incidents:read"])).json()) as {
+      key: string;
+    };
+    expect((await read(history, other.key)).status).toBe(200);
+    store.sqlite
+      .prepare("INSERT INTO incidents(id,monitor_id,started_at,message) VALUES (?,?,?,?)")
+      .run(crypto.randomUUID(), monitor.id, Date.now(), "private");
+    const incidents = await read("incidents", other.key);
+    expect(incidents.status).toBe(200);
+    expect(await incidents.text()).not.toContain("private");
+    const listed = await (await request(path)).text();
+    const record = await store.db.query.apikey.findFirst();
+    expect(record?.key === key).toBe(false);
+    expect(listed.includes(key) || listed.includes(record!.key)).toBe(false);
+    expect((await request(path + "/" + id, "DELETE")).status).toBe(200);
+    expect((await read("monitors")).status).toBe(401);
+    store.sqlite.exec("UPDATE apikey SET rate_limit_max = 1");
+    expect((await read(history, other.key)).status).toBe(429);
+    store.sqlite.exec("UPDATE apikey SET expires_at = 1");
+    expect((await read(history, other.key)).status).toBe(401);
+    expect((await request("/api/auth/api-key/create", "POST", {})).status).toBe(404);
+  });
+  it("requires a second factor after enrollment and consumes recovery codes once", async () => {
+    const { request, app, rt, store } = await client();
+    const setup = await request("/api/auth/two-factor/enable", "POST", { password });
+    expect(setup.status).toBe(200);
+    const { backupCodes } = (await setup.json()) as { backupCodes: string[] };
+    const factor = (await store.db.query.twoFactor.findFirst())!;
+    const secretValue = await symmetricDecrypt({ key: secret, data: factor.secret });
+    const { code } = await rt.auth.api.generateTOTP({ body: { secret: secretValue } });
+    expect((await request("/api/auth/two-factor/verify-totp", "POST", { code })).status).toBe(200);
+    const cookies = (response: Response) =>
+      response.headers
+        .getSetCookie()
+        .map((s) => s.split(";")[0])
+        .join("; ");
+    const login = async () => {
+      const challenge = await app.request(origin + "/api/auth/sign-in/email", {
+        method: "POST",
+        headers: { origin, "content-type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      expect(await challenge.json()).toMatchObject({ twoFactorRedirect: true });
+      const cookie = cookies(challenge);
+      expect((await app.request("/api/v1/monitors", { headers: { cookie } })).status).toBe(401);
+      return app.request(origin + "/api/auth/two-factor/verify-backup-code", {
+        method: "POST",
+        headers: { origin, cookie, "content-type": "application/json" },
+        body: JSON.stringify({ code: backupCodes[0] }),
+      });
+    };
+    const recovered = await login();
+    expect(recovered.status).toBe(200);
+    expect(
+      (await app.request("/api/v1/monitors", { headers: { cookie: cookies(recovered) } })).status,
+    ).toBe(200);
+    expect((await login()).ok).toBe(false);
+    const disabled = await app.request(origin + "/api/auth/two-factor/disable", {
+      method: "POST",
+      headers: { origin, cookie: cookies(recovered), "content-type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    expect(disabled.status).toBe(200);
+    expect((await store.db.query.user.findFirst())?.twoFactorEnabled).toBe(false);
+  });
   it("requires a session for private data", async () => {
     const store = setup(),
       auth = createAuth(store.db, { secret, url: "http://localhost:3000", adminEmail: email });
