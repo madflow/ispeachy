@@ -2,12 +2,18 @@
 
 Ispeachy is a single-admin uptime monitor you can self-host with Docker Compose or deploy to your own Cloudflare account. Check whether a website responds, an API returns the right data, or a scheduled job reports in on time. Track latency and incidents, get notified when something breaks, and share a public status page without exposing the dashboard.
 
+![Checkout API monitor showing 99.98% uptime and two hours of response times](screenshots/latency.png)
+
 - **Monitor without managing a server.** Run HTTP checks, monitor DNS records over HTTPS and receive push heartbeats on Cloudflare with two Workers and D1. The setup targets **Cloudflare Free** for small installations, with [CPU and quota limits](#cloudflare-free-and-other-trade-offs). No paid plan or external probe host is required for these checks.
 - **Run on your own hardware.** Docker Compose includes SQLite, automatic HTTPS via Caddy, and built-in TCP, DNS, TLS and WebSocket checks. You can also keep the dashboard on Cloudflare and run an [outbound agent](apps/docs/agents.md) elsewhere without opening inbound ports.
 - **Reduce alert noise.** Schedule [maintenance](apps/docs/maintenance.md), set [alert dependencies](apps/docs/dependencies.md), and [manage monitors by tag](apps/docs/organization.md). Send alerts to Slack, Discord, Telegram, ntfy or a webhook.
 - **Share service health.** Publish status pages, embed [SVG badges](apps/docs/badges.md), or collect [Prometheus metrics](apps/docs/metrics.md). The dashboard is available in [English and German](apps/docs/localization.md).
 
 [Deploy on Cloudflare](#deploy-on-cloudflare) · [Deploy with Docker](#deploy-with-docker-compose) · [Run locally](#development) · [Compare check types](#which-checks-run-where)
+
+| Monitor dashboard                                                                        | Public status page                                                                                          |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| ![Dashboard showing 12 monitors and a failed WebSocket check](screenshots/dashboard.png) | ![Juniper Market status page showing current availability and recent check history](screenshots/status.png) |
 
 ## Configure a new installation
 
