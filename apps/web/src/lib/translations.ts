@@ -1,4 +1,8 @@
 export const german = {
+  Theme: "Design",
+  System: "System",
+  Light: "Hell",
+  Dark: "Dunkel",
   "Request too large": "Anfrage zu groß",
   "Invalid JSON": "Ungültiges JSON",
   "Untrusted origin": "Nicht vertrauenswürdiger Ursprung",

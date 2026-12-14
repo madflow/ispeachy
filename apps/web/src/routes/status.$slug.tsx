@@ -1,5 +1,6 @@
 import { dateTime, percent } from "../lib/i18n";
-import { useI18n, LanguageSwitcher } from "../ui/i18n";
+import { useI18n } from "../ui/i18n";
+import { Preferences } from "../ui/preferences";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { Badge, Card, CardContent } from "@ispeachy/ui";
@@ -31,7 +32,7 @@ function StatusPage() {
   if (error)
     return (
       <main className="mx-auto max-w-3xl p-10">
-        <LanguageSwitcher />
+        <Preferences />
         <h1>{t("Status page unavailable")}</h1>
       </main>
     );
@@ -46,14 +47,16 @@ function StatusPage() {
     <main className="mx-auto max-w-3xl px-6 py-16">
       <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">{t("ISPEACHY / SERVICE STATUS")}</p>
-        <LanguageSwitcher />
+        <Preferences />
       </div>
       <h1 className="text-4xl font-semibold">{data.title}</h1>
       <p className="mt-3 text-muted-foreground">{data.description}</p>
       <div
         className={
           "my-10 rounded-xl p-6 " +
-          (healthy ? "bg-emerald-100 text-emerald-900" : "bg-amber-100 text-amber-900")
+          (healthy
+            ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"
+            : "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100")
         }
       >
         {healthy ? t("All systems operational") : t("Some services need attention")}
@@ -84,7 +87,7 @@ function StatusPage() {
                         ? "bg-emerald-500"
                         : s.status === "down"
                           ? "bg-red-400"
-                          : "bg-slate-200")
+                          : "bg-slate-200 dark:bg-slate-500")
                     }
                   />
                 ))}

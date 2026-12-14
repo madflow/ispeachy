@@ -1,5 +1,6 @@
 import { percent, dateTime, clockTime, translate, type Language } from "../lib/i18n";
-import { useI18n, LanguageSwitcher } from "./i18n";
+import { useI18n } from "./i18n";
+import { Preferences } from "./preferences";
 import { useEffect, useRef, useState } from "react";
 import { formatLatency } from "../lib/format";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -180,7 +181,7 @@ function Login() {
       <Card className="w-full max-w-sm py-0">
         <CardContent className="p-8">
           <div className="mb-4 flex justify-end">
-            <LanguageSwitcher />
+            <Preferences />
           </div>
           <div className="mb-8 flex items-center gap-3">
             <span className="grid size-10 place-items-center rounded-xl bg-primary text-primary-foreground">
@@ -371,8 +372,8 @@ export function Dashboard({ tab, monitorId }: { tab: Tab; monitorId?: string }) 
               </BreadcrumbList>
             </Breadcrumb>
           </div>
-          <div className="flex items-center gap-2">
-            <LanguageSwitcher />
+          <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+            <Preferences />
             <Button variant="link" nativeButton={false} render={<a href="/docs/" />}>
               {t("Documentation")}
               <ExternalLink />
@@ -708,7 +709,7 @@ export function Dashboard({ tab, monitorId }: { tab: Tab; monitorId?: string }) 
           className="max-h-[90vh] overflow-auto bg-card sm:max-w-xl"
         >
           <DialogHeader>
-            <LanguageSwitcher />
+            <Preferences />
             <DialogTitle>
               {modal === "monitor"
                 ? editing
@@ -1649,14 +1650,23 @@ function MonitorDetail({
           <div className="h-64 w-full" role="img" aria-label={t("Response latency over time")}>
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={data.data.samples.slice(-180)}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <CartesianGrid stroke="var(--chart-1)" strokeDasharray="3 3" vertical={false} />
                 <XAxis
+                  stroke="var(--muted-foreground)"
                   dataKey="at"
                   tickFormatter={(v) => clockTime(Number(v), language)}
                   minTickGap={50}
                 />
-                <YAxis unit="ms" />
-                <Tooltip labelFormatter={(v) => stamp(Number(v), language)} />
+                <YAxis stroke="var(--muted-foreground)" unit="ms" />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "var(--popover)",
+                    color: "var(--popover-foreground)",
+                    borderColor: "var(--border)",
+                  }}
+                  itemStyle={{ color: "var(--popover-foreground)" }}
+                  labelFormatter={(v) => stamp(Number(v), language)}
+                />
                 <Area
                   type="monotone"
                   dataKey="ms"
@@ -2067,7 +2077,7 @@ function PageIncidentDialog({ page }: { page: Page }) {
       <DialogTrigger render={<Button variant="ghost" />}>{t("Incident update")}</DialogTrigger>
       <DialogContent closeLabel={t("Close")}>
         <DialogHeader>
-          <LanguageSwitcher />
+          <Preferences />
           <DialogTitle>{t("Update incident")}</DialogTitle>
           <DialogDescription>
             {t("Publish an update to ")}

@@ -1,5 +1,6 @@
 import { calendarDate, dateTime } from "../lib/i18n";
-import { useI18n, LanguageSwitcher } from "./i18n";
+import { useI18n } from "./i18n";
+import { Preferences } from "./preferences";
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { MaintenanceView, MonitorView } from "@ispeachy/contracts";
@@ -365,7 +366,7 @@ export function MaintenanceList({ monitors }: { monitors: MonitorView[] }) {
       >
         <DialogContent closeLabel={t("Close")} className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <LanguageSwitcher />
+            <Preferences />
             <DialogTitle>{t("Edit maintenance schedule")}</DialogTitle>
             <DialogDescription>
               {t("Changes affect future checks and alert suppression immediately.")}

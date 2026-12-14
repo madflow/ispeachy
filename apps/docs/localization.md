@@ -4,6 +4,12 @@ Use **Language / Sprache** on login, in the dashboard header, on public status p
 
 The choice is local to this browser and application origin. Only the validated two-letter preference is saved under `ispeachy.locale` in localStorage—no monitor data, credentials, enrollment tokens or query-cache payloads. Other tabs receive preference changes; clearing/invalidating the preference returns to English. If storage is unavailable, switching still works for the current page.
 
+## Theme
+
+Use **Theme** (**Design** in German) beside the language selector. **System** follows your device, including changes while the page is open. Choose **Light** or **Dark** to override it without losing unsaved edits.
+
+The dashboard and public status pages share this browser's choice on the same origin. It syncs across tabs through `ispeachy.theme` in localStorage. Clearing the preference restores **System**. If storage is blocked, the choice lasts until you reload. Visitors choose independently; publishing a status page does not set its theme for others.
+
 ## Coverage
 
 Application-owned navigation, login, dashboard controls, monitor/provider forms, dialogs, agents, maintenance, dependencies, validation summaries/field labels and public status-page chrome have English/German translations. Accessible sidebar/dialog labels and document `lang` follow the selected language. Selected option labels update too; their underlying protocol/status values never change.
