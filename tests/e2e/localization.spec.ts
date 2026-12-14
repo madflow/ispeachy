@@ -7,6 +7,12 @@ async function language(page: import("@playwright/test").Page, name: "Deutsch" |
     page.getByRole("combobox", { name: "Language / Sprache", exact: true }),
   ).toContainText(name);
 }
+async function expectNoPreferences(dialog: import("@playwright/test").Locator) {
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole("combobox", { name: /^(Language \/ Sprache|Theme|Design)$/ }),
+  ).toHaveCount(0);
+}
 test("Settings shows only capacity and retention in both languages", async ({ page }) => {
   await page.goto("/settings");
   await page.getByLabel("Email", { exact: true }).fill("admin@example.com");
@@ -31,8 +37,9 @@ test("Settings shows only capacity and retention in both languages", async ({ pa
     "Vorfallverlauf",
   ]);
 });
-test("German login, navigation, accessible validation and persistent switching preserve private drafts and machine values", async ({
+test("German login, navigation, accessible validation and cross-tab switching preserve private drafts and machine values", async ({
   page,
+  context,
 }) => {
   const hydration: string[] = [];
   page.on("console", (message) => {
@@ -50,8 +57,11 @@ test("German login, navigation, accessible validation and persistent switching p
   await expect(
     page.getByRole("navigation", { name: "Hauptnavigation", exact: true }),
   ).toBeVisible();
+  const preferencesTab = await context.newPage();
+  await preferencesTab.goto(page.url());
   await page.getByRole("button", { name: "Monitor hinzufügen", exact: true }).click();
   const dialog = page.getByRole("dialog");
+  await expectNoPreferences(dialog);
   await page.getByLabel("Name", { exact: true }).fill("Settings");
   await page.getByLabel("URL", { exact: true }).fill("https://example.com/localization");
   await page.getByRole("button", { name: "Erweiterte HTTP-Einstellungen", exact: true }).click();
@@ -62,7 +72,7 @@ test("German login, navigation, accessible validation and persistent switching p
     dialog.getByText("Gib Header als JSON-Objekt mit Textwerten ein.", { exact: true }).first(),
   ).toBeVisible();
   await expect(page.getByLabel("Header (JSON)", { exact: true })).toBeFocused();
-  await language(page, "English");
+  await language(preferencesTab, "English");
   await expect(page.getByLabel("Headers (JSON)", { exact: true })).toHaveValue("not-json-private");
   await expect(page.getByLabel("Request body", { exact: true })).toHaveValue(
     "private-request-body",
@@ -73,7 +83,7 @@ test("German login, navigation, accessible validation and persistent switching p
   await page
     .getByLabel("Headers (JSON)", { exact: true })
     .fill('{"Authorization":"private-locale-token"}');
-  await language(page, "Deutsch");
+  await language(preferencesTab, "Deutsch");
   await page.getByRole("button", { name: "Monitor speichern", exact: true }).click();
   await expect(dialog).not.toBeVisible();
   const list = (await (await page.request.get("/api/v1/monitors")).json()) as {
@@ -104,11 +114,12 @@ test("German login, navigation, accessible validation and persistent switching p
   await expect(page.getByRole("dialog", { name: "Seitenleiste", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Wartung", exact: true }).click();
   await page.getByRole("button", { name: "Wartung planen", exact: true }).click();
+  await expectNoPreferences(dialog);
   await page.getByRole("combobox", { name: "Zeitplantyp", exact: true }).click();
   await page.getByRole("option", { name: "Wiederkehrend", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: "Montag", exact: true })).toBeChecked();
   await page.getByLabel("Zeitzone", { exact: true }).fill("Europe/Berlin");
-  await language(page, "English");
+  await language(preferencesTab, "English");
   await expect(page.getByLabel("Timezone", { exact: true })).toHaveValue("Europe/Berlin");
   await expect(page.getByRole("checkbox", { name: "Monday", exact: true })).toBeChecked();
   await page.getByRole("button", { name: "Close", exact: true }).click();
@@ -201,8 +212,9 @@ test("invalid preferences, denied storage and cross-tab changes fail safely with
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
 
-test("language switching keeps enrollment secrets ephemeral and setup commands unchanged", async ({
+test("cross-tab language switching keeps enrollment secrets ephemeral and setup commands unchanged", async ({
   page,
+  context,
 }) => {
   await page.goto("/");
   await page.getByLabel("Email", { exact: true }).fill("admin@example.com");
@@ -210,8 +222,11 @@ test("language switching keeps enrollment secrets ephemeral and setup commands u
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Monitors", exact: true })).toBeVisible();
   await language(page, "Deutsch");
+  const preferencesTab = await context.newPage();
+  await preferencesTab.goto(page.url());
   await page.getByRole("link", { name: "Agenten", exact: true }).click();
   await page.getByRole("button", { name: "Agent hinzufügen", exact: true }).click();
+  await expectNoPreferences(page.getByRole("dialog"));
   await page.getByLabel("Name", { exact: true }).fill("Notifications");
   await page.getByRole("button", { name: "Agent erstellen", exact: true }).click();
   await expect(
@@ -222,7 +237,8 @@ test("language switching keeps enrollment secrets ephemeral and setup commands u
   const commands = await page.getByLabel("Registrierungsbefehle", { exact: true }).innerText();
   expect(commands.includes("AGENT_SERVER_URL")).toBe(true);
   expect(commands.includes(token)).toBe(false);
-  await language(page, "English");
+  await language(preferencesTab, "English");
+  await expect(page.getByLabel("Enrollment token", { exact: true })).toBeVisible();
   expect((await page.getByLabel("Enrollment token", { exact: true }).inputValue()) === token).toBe(
     true,
   );

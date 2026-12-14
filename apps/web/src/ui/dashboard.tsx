@@ -709,7 +709,6 @@ export function Dashboard({ tab, monitorId }: { tab: Tab; monitorId?: string }) 
           className="max-h-[90vh] overflow-auto bg-card sm:max-w-xl"
         >
           <DialogHeader>
-            <Preferences />
             <DialogTitle>
               {modal === "monitor"
                 ? editing
@@ -2077,7 +2076,6 @@ function PageIncidentDialog({ page }: { page: Page }) {
       <DialogTrigger render={<Button variant="ghost" />}>{t("Incident update")}</DialogTrigger>
       <DialogContent closeLabel={t("Close")}>
         <DialogHeader>
-          <Preferences />
           <DialogTitle>{t("Update incident")}</DialogTitle>
           <DialogDescription>
             {t("Publish an update to ")}

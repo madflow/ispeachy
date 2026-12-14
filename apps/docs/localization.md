@@ -1,6 +1,6 @@
 # English and German UI
 
-Use **Language / Sprache** on login, in the dashboard header, on public status pages, or inside editing/enrollment dialogs. Choose **English** (`en`) or **Deutsch** (`de`). English is the default; browser/OS language does not automatically change it.
+Use **Language / Sprache** on login, in the dashboard header, or on public status pages. Choose **English** (`en`) or **Deutsch** (`de`). English is the default; browser/OS language does not automatically change it.
 
 The choice is local to this browser and application origin. Only the validated two-letter preference is saved under `ispeachy.locale` in localStorage—no monitor data, credentials, enrollment tokens or query-cache payloads. Other tabs receive preference changes; clearing/invalidating the preference returns to English. If storage is unavailable, switching still works for the current page.
 

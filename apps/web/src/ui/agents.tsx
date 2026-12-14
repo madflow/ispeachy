@@ -1,5 +1,4 @@
 import { useI18n } from "./i18n";
-import { Preferences } from "./preferences";
 import { dateTime, translate, type Language } from "../lib/i18n";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -346,7 +345,6 @@ function AgentAction({
         className="max-h-[90vh] min-w-0 overflow-auto sm:max-w-xl"
       >
         <DialogHeader>
-          <Preferences />
           <DialogTitle>{t(title)}</DialogTitle>
           <DialogDescription>
             {action.kind === "create"
