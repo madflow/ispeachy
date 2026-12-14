@@ -353,15 +353,11 @@ export const german = {
     "Bestätigte Ausfälle und Wiederherstellungen werden hier aufgeführt.",
   "Use lowercase letters, numbers and single hyphens, e.g. my-services.":
     "Verwende Kleinbuchstaben, Zahlen und einzelne Bindestriche, z. B. my-services.",
-  "Installation defaults": "Installationseinstellungen",
+  "Limits and retention": "Kapazität und Aufbewahrung",
   "Monitor capacity": "Monitorkapazität",
   "Detailed observations": "Detaillierte Messungen",
   "Hourly history": "Stündlicher Verlauf",
   "Incident history": "Vorfallverlauf",
-  Authentication: "Authentifizierung",
-  "Better Auth · sole administrator": "Better Auth · ein Administrator",
-  "Email / multi-tenancy": "E-Mail / Mehrmandantenbetrieb",
-  "Not enabled": "Nicht aktiviert",
   "Back up your database and encryption key together. Rotate administrator credentials using the operator bootstrap command with --reset. Cloudflare free-tier capacity remains subject to deployment CPU and quota verification.":
     "Sichere Datenbank und Verschlüsselungsschlüssel gemeinsam. Erneuere Administrator-Zugangsdaten mit dem Betreiber-Bootstrap-Befehl und --reset. Die Cloudflare-Free-Kapazität hängt weiterhin von der Prüfung von CPU und Kontingenten der Bereitstellung ab.",
   "Agent inventory": "Agentenübersicht",

@@ -7,6 +7,30 @@ async function language(page: import("@playwright/test").Page, name: "Deutsch" |
     page.getByRole("combobox", { name: "Language / Sprache", exact: true }),
   ).toContainText(name);
 }
+test("Settings shows only capacity and retention in both languages", async ({ page }) => {
+  await page.goto("/settings");
+  await page.getByLabel("Email", { exact: true }).fill("admin@example.com");
+  await page.getByLabel("Password", { exact: true }).fill("e2e-admin-password-123");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+
+  const terms = page.getByRole("main").locator("dl dt");
+  await expect(page.getByRole("heading", { name: "Limits and retention" })).toBeVisible();
+  await expect(terms).toHaveText([
+    "Monitor capacity",
+    "Detailed observations",
+    "Hourly history",
+    "Incident history",
+  ]);
+
+  await language(page, "Deutsch");
+  await expect(page.getByRole("heading", { name: "Kapazität und Aufbewahrung" })).toBeVisible();
+  await expect(terms).toHaveText([
+    "Monitorkapazität",
+    "Detaillierte Messungen",
+    "Stündlicher Verlauf",
+    "Vorfallverlauf",
+  ]);
+});
 test("German login, navigation, accessible validation and persistent switching preserve private drafts and machine values", async ({
   page,
 }) => {

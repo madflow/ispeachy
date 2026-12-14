@@ -2162,7 +2162,7 @@ function SettingsPanel() {
   return (
     <Card className="py-0">
       <CardContent className="space-y-6 p-6">
-        <h2 className="font-medium">{t("Installation defaults")}</h2>
+        <h2 className="font-medium">{t("Limits and retention")}</h2>
         <dl className="grid grid-cols-2 gap-4 text-sm">
           <dt>{t("Monitor capacity")}</dt>
           <dd>{settings.data?.capacity ?? "—"}</dd>
@@ -2181,10 +2181,6 @@ function SettingsPanel() {
             {settings.data?.incidentDays}
             {t(" days")}
           </dd>
-          <dt>{t("Authentication")}</dt>
-          <dd>{t("Better Auth · sole administrator")}</dd>
-          <dt>{t("Email / multi-tenancy")}</dt>
-          <dd>{t("Not enabled")}</dd>
         </dl>
         <Separator />
         <p className="text-sm text-muted-foreground">
