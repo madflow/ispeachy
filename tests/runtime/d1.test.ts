@@ -31,6 +31,7 @@ import {
   maintenanceFor,
   dependenciesFor,
   replaceDependencies,
+  bulkGroupMonitors,
   bulkPauseMonitors,
 } from "../../packages/domain/src/index";
 import { sql, eq } from "drizzle-orm";
@@ -331,6 +332,12 @@ it("atomically enforces dependency cycles and rollback on actual D1", async () =
 it("atomically pauses 100 monitors within actual D1 binding limits", async () => {
   const rows = [];
   for (let i = 0; i < 100; i++) rows.push(await addMonitor(store));
+  expect(
+    await bulkGroupMonitors(store, { monitorIds: rows.map((m) => m.id), groupName: "Fleet" }),
+  ).toBe(true);
+  expect(
+    await store.db.select().from(monitors).where(eq(monitors.groupName, "Fleet")),
+  ).toHaveLength(100);
   expect(await bulkPauseMonitors(store, { monitorIds: rows.map((m) => m.id), paused: true })).toBe(
     true,
   );

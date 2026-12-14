@@ -57,6 +57,8 @@ Workers [TCP sockets](https://developers.cloudflare.com/workers/runtime-apis/tcp
 
 Monitor and channel configuration use versioned AES-GCM envelopes. Routing, leases, state, tags and graph relationships are separate from encrypted target configuration. Keep `ENCRYPTION_KEY` independent of `BETTER_AUTH_SECRET`; losing the encryption key makes restored configurations unreadable. [SQLite backup tooling](scripts/backup.ts) records migration names and a key fingerprint, not the key. Restore offline to a new path and verify decryption before starting jobs. D1 has a separate provider restore workflow. Neither path guarantees lossless transfer of in-flight checks or externally delivered notifications.
 
+Migration 0008 adds nullable `monitors.group_name`. A group exists only while it has members. The [bulk update](packages/domain/src/bulk.ts) checks all IDs in the same statement and changes only membership, leaving in-flight observations valid. The dashboard computes health before filtering and suppresses aggregates when the administrator inventory is truncated. Groups have no executor, history or public projection. Verify with `pnpm test monitor-filters bulk d1` and `pnpm test:e2e tests/e2e/organization.spec.ts`.
+
 ### From scheduled slot to incident
 
 1. [Scheduling](packages/domain/src/index.ts) selects unpaused, due monitors with expired leases up to capacity. The configured default is 20 records; Cloudflare clamps it to 20. Slots are minute-aligned. A conditional update claims a 55-second lease and advances `nextCheck` from the slot. Process batches of five without replaying an unbounded backlog.

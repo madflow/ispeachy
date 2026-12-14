@@ -113,6 +113,7 @@ export const monitors = sqliteTable("monitors", {
   type: text("type").notNull(),
   agentId: text("agent_id").references(() => agents.id),
   config: text("config").notNull(),
+  groupName: text("group_name"),
   tags: text("tags", { mode: "json" }).$type<string[]>().notNull(),
   paused: integer("paused", { mode: "boolean" }).notNull().default(false),
   interval: integer("interval").notNull().default(60),

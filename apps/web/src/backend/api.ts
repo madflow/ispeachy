@@ -55,8 +55,8 @@ import { statusMetrics } from "./metrics";
 import { maintenanceForMany } from "@ispeachy/domain";
 import { ExecutionError } from "@ispeachy/probes";
 
-import { monitorDependenciesInput, bulkPauseInput } from "@ispeachy/contracts";
-import { bulkPauseMonitors } from "@ispeachy/domain";
+import { monitorDependenciesInput, bulkGroupInput, bulkPauseInput } from "@ispeachy/contracts";
+import { bulkGroupMonitors, bulkPauseMonitors } from "@ispeachy/domain";
 import { dependenciesFor, replaceDependencies } from "@ispeachy/domain";
 const maintenanceEnabledInput = z.object({ enabled: z.boolean() }).strict();
 
@@ -74,6 +74,7 @@ function view(m: typeof monitors.$inferSelect, maint = false): MonitorView {
     latency: m.latency,
     lastChecked: m.lastChecked,
     message: m.message,
+    groupName: m.groupName,
     tags: m.tags,
     interval: m.interval,
     agentId: m.agentId,
@@ -320,18 +321,37 @@ export function createApi(rt: Runtime) {
       .select()
       .from(monitors)
       .orderBy(desc(monitors.createdAt))
-      .limit(100)
+      .limit(101)
       .all();
+    const page = rows.slice(0, 100);
+    const maintained = await maintenanceForMany(
+      rt.store,
+      page.map((m) => m.id),
+      Date.now(),
+    );
     return c.json({
-      items: await Promise.all(
-        rows.map(async (m) => {
-          const item = view(m, await maintenanceFor(rt.store, m.id, Date.now()));
-          if (!c.get("automation")) return item;
-          const { id, name, type, status, paused, latency, lastChecked, interval } = item;
-          return { id, name, type, status, paused, latency, lastChecked, interval };
-        }),
-      ),
+      ...(rows.length > 100 && !c.get("automation") ? { truncated: true } : {}),
+      items: page.map((m) => {
+        const item = view(m, maintained.has(m.id));
+        if (!c.get("automation")) return item;
+        const { id, name, type, status, paused, latency, lastChecked, interval } = item;
+        return { id, name, type, status, paused, latency, lastChecked, interval };
+      }),
     });
+  });
+  app.post("/api/v1/monitors/bulk-group", async (c) => {
+    const input = await body(c, bulkGroupInput);
+    if (!(await bulkGroupMonitors(rt.store, input)))
+      return c.json(
+        {
+          error: {
+            code: "CONFLICT",
+            message: "Monitor selection changed; refresh before retrying",
+          },
+        },
+        409,
+      );
+    return c.json({ ok: true, updated: input.monitorIds.length });
   });
   app.post("/api/v1/monitors/bulk-pause", async (c) => {
     const { monitorIds, paused } = await body(c, bulkPauseInput);
@@ -1004,6 +1024,7 @@ export function createApi(rt: Runtime) {
       "/api/v1/monitors/{id}/agent": agentAssignmentInput,
       "/api/v1/monitors/{id}/dependencies": monitorDependenciesInput,
       "/api/v1/monitors": monitorMutationInput,
+      "/api/v1/monitors/bulk-group": bulkGroupInput,
       "/api/v1/monitors/bulk-pause": bulkPauseInput,
       "/api/v1/monitors/{id}": monitorMutationInput,
       "/api/v1/channels": channelInput,

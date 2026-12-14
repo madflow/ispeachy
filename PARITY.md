@@ -27,20 +27,20 @@ Source: [Kuma monitor selector](https://github.com/louislam/uptime-kuma/blob/2.5
 
 ### Other monitor types
 
-These are absent on **all** Ispeachy executors. The grouping is for navigation, not a proposed execution architecture.
+These are absent as independently executed monitor types on **all** Ispeachy executors. The grouping is for navigation, not a proposed execution architecture.
 
-| Area                  | Kuma identifiers                                                                     | Status and distinction                                                                |
-| --------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Container and process | `docker`, `pm2`                                                                      | Missing. Running Ispeachy in Docker does not monitor containers.                      |
-| Browser               | `real-browser`                                                                       | Missing. HTTP checks do not render pages or run JavaScript.                           |
-| File transfer         | `sftp`                                                                               | Missing                                                                               |
-| Group monitor         | `group`                                                                              | Missing. Tags filter lists; dependencies defer alerts. Neither produces group health. |
-| Manual monitor        | `manual`                                                                             | Missing. Test check and manual status-page updates do not set monitor health.         |
-| Distributed network   | `globalping`, `tailscale-ping`                                                       | Missing. Self-hosted agents and ICMP are not these integrations.                      |
-| RPC and messaging     | `grpc-keyword`, `kafka-producer`, `mqtt`, `rabbitmq`                                 | Missing                                                                               |
-| Infrastructure        | `ntp`, `radius`, `sip-options`, `smtp`, `snmp`                                       | Missing. A TCP connection does not validate the application protocol.                 |
-| Databases             | `sqlserver`, `mongodb`, `mysql` (including MariaDB), `oracledb`, `postgres`, `redis` | Missing                                                                               |
-| Games                 | `gamedig`, `steam`                                                                   | Missing                                                                               |
+| Area                  | Kuma identifiers                                                                     | Status and distinction                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Container and process | `docker`, `pm2`                                                                      | Missing. Running Ispeachy in Docker does not monitor containers.                                                  |
+| Browser               | `real-browser`                                                                       | Missing. HTTP checks do not render pages or run JavaScript.                                                       |
+| File transfer         | `sftp`                                                                               | Missing                                                                                                           |
+| Group monitor         | `group`                                                                              | Partial. [Flat groups](apps/docs/organization.md#monitor-groups) show health, without group incidents or history. |
+| Manual monitor        | `manual`                                                                             | Missing. Test check and manual status-page updates do not set monitor health.                                     |
+| Distributed network   | `globalping`, `tailscale-ping`                                                       | Missing. Self-hosted agents and ICMP are not these integrations.                                                  |
+| RPC and messaging     | `grpc-keyword`, `kafka-producer`, `mqtt`, `rabbitmq`                                 | Missing                                                                                                           |
+| Infrastructure        | `ntp`, `radius`, `sip-options`, `smtp`, `snmp`                                       | Missing. A TCP connection does not validate the application protocol.                                             |
+| Databases             | `sqlserver`, `mongodb`, `mysql` (including MariaDB), `oracledb`, `postgres`, `redis` | Missing                                                                                                           |
+| Games                 | `gamedig`, `steam`                                                                   | Missing                                                                                                           |
 
 ## Configuration and scheduling
 
@@ -61,15 +61,15 @@ These are absent on **all** Ispeachy executors. The grouping is for navigation, 
 
 ## Organization, history and incidents
 
-| Capability                                            | Status      | Boundary                                                              |
-| ----------------------------------------------------- | ----------- | --------------------------------------------------------------------- |
-| [Search, tags and filters](apps/docs/organization.md) | Implemented | Name/type/tag search, exact tag, state and paused filters             |
-| Nested groups                                         | Missing     | Flat tags only                                                        |
-| Bulk actions                                          | Partial     | Pause/resume up to 100 visible records; no bulk edit, retag or delete |
-| [Alert dependencies](apps/docs/dependencies.md)       | Implemented | Up to ten direct parents; no inherited check suppression              |
-| Uptime history and latency charts                     | Implemented | Seven days of detail, hourly/daily aggregates for 90 days             |
-| Incident timeline                                     | Implemented | Automatic opening and recovery; resolved incidents retained one year  |
-| Advanced reporting                                    | Missing     | History queries and current gauges, not a report builder              |
+| Capability                                            | Status      | Boundary                                                                       |
+| ----------------------------------------------------- | ----------- | ------------------------------------------------------------------------------ |
+| [Search, tags and filters](apps/docs/organization.md) | Implemented | Name/type/tag search, exact tag, state and paused filters                      |
+| Nested groups                                         | Missing     | One flat group per monitor, plus tags                                          |
+| Bulk actions                                          | Partial     | Pause/resume or group up to 100 visible records; no bulk edit, retag or delete |
+| [Alert dependencies](apps/docs/dependencies.md)       | Implemented | Up to ten direct parents; no inherited check suppression                       |
+| Uptime history and latency charts                     | Implemented | Seven days of detail, hourly/daily aggregates for 90 days                      |
+| Incident timeline                                     | Implemented | Automatic opening and recovery; resolved incidents retained one year           |
+| Advanced reporting                                    | Missing     | History queries and current gauges, not a report builder                       |
 
 ## Notifications
 

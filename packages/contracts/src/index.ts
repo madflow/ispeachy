@@ -1,5 +1,5 @@
 import { z } from "zod";
-export { bulkPauseInput } from "./bulk";
+export { bulkGroupInput, bulkPauseInput } from "./bulk";
 export { monitorDependenciesInput, type MonitorDependenciesView } from "./dependencies";
 export { validationIssues, validationMessage, type ValidationIssue } from "./validation";
 import { tlsResultSchema } from "./tls";
@@ -422,6 +422,7 @@ export type MonitorView = {
   latency: number | null;
   lastChecked: number | null;
   message: string;
+  groupName: string | null;
   tags: string[];
   interval: number;
   agentId?: string | null;

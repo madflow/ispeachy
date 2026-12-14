@@ -58,6 +58,43 @@ it("makes no partial changes when any selected monitor was deleted", async () =>
     version: a.version,
   });
 });
+it("groups only selected monitors without disturbing checks or partially moving deleted selections", async () => {
+  const { auth, cookie } = await authenticated(store),
+    a = await addMonitor(store),
+    b = await addMonitor(store);
+  const app = createApi({ store, auth, key, origin, maxMonitors: 20, execute: vi.fn() });
+  const move = (groupName: string | null, monitorIds = [a.id]) =>
+    app.request(origin + "/api/v1/monitors/bulk-group", {
+      method: "POST",
+      headers: { cookie, origin, "content-type": "application/json" },
+      body: JSON.stringify({ monitorIds, groupName }),
+    });
+  for (const name of ["  ", "x".repeat(61), "a\nb"]) expect((await move(name)).status).toBe(400);
+  expect((await move("  API  ")).status).toBe(200);
+  expect((await move("Other", [a.id, crypto.randomUUID()])).status).toBe(409);
+  expect(await store.db.select().from(monitors).where(eq(monitors.id, a.id)).get()).toEqual({
+    ...a,
+    groupName: "API",
+  });
+  expect(await store.db.select().from(monitors).where(eq(monitors.id, b.id)).get()).toEqual(b);
+  expect((await move(null)).status).toBe(200);
+  expect(await store.db.select().from(monitors).where(eq(monitors.id, a.id)).get()).toEqual(a);
+});
+it("flags incomplete inventory for group health only above the page limit", async () => {
+  const { auth, cookie } = await authenticated(store);
+  const app = createApi({ store, auth, key, origin, maxMonitors: 101, execute: vi.fn() });
+  const list = async () =>
+    (await (await app.request(origin + "/api/v1/monitors", { headers: { cookie } })).json()) as {
+      items: unknown[];
+      truncated?: boolean;
+    };
+  for (let i = 0; i < 100; i++) await addMonitor(store);
+  expect((await list()).truncated).toBeUndefined();
+  await addMonitor(store);
+  const page = await list();
+  expect(page.items).toHaveLength(100);
+  expect(page.truncated).toBe(true);
+});
 it("requires session/Origin, validates body and exposes the action schema", async () => {
   const { auth, cookie } = await authenticated(store),
     a = await addMonitor(store);

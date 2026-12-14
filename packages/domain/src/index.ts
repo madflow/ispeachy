@@ -20,7 +20,7 @@ import { unseal } from "./crypto";
 import { queueAgentJob, expireAgentJobs } from "./agent-dispatch";
 import { recurringMaintenanceActive } from "./maintenance";
 export { dependenciesFor, replaceDependencies } from "./dependencies";
-export { bulkPauseMonitors } from "./bulk";
+export { bulkGroupMonitors, bulkPauseMonitors } from "./bulk";
 export {
   assignMonitorAgent,
   monitorExecutionGuard,

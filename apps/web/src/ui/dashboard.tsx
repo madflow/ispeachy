@@ -94,7 +94,7 @@ import { AppSidebar, type Tab } from "./app-sidebar";
 import { AgentsPanel } from "./agents";
 import { MaintenanceForm, MaintenanceList } from "./maintenance";
 import { Dependencies } from "./dependencies";
-import { filterMonitors } from "../lib/monitor-filters";
+import { filterMonitors, monitorGroups } from "../lib/monitor-filters";
 
 type Channel = { id: string; name: string; type: string };
 type ChannelDetail = { id: string; config: ChannelInput };
@@ -266,6 +266,8 @@ export function Dashboard({ tab, monitorId }: { tab: Tab; monitorId?: string }) 
     retry: false,
   });
   const [tagFilter, setTagFilter] = useState("all"),
+    [groupFilter, setGroupFilter] = useState("all"),
+    [groupName, setGroupName] = useState(""),
     [statusFilter, setStatusFilter] = useState<"all" | "paused" | MonitorView["status"]>("all"),
     [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [search, setSearch] = useState(""),
@@ -275,7 +277,7 @@ export function Dashboard({ tab, monitorId }: { tab: Tab; monitorId?: string }) 
   const client = useQueryClient();
   const monitors = useQuery({
     queryKey: ["monitors"],
-    queryFn: () => api<{ items: MonitorView[] }>("/api/v1/monitors"),
+    queryFn: () => api<{ items: MonitorView[]; truncated?: boolean }>("/api/v1/monitors"),
     enabled: !!session.data,
   });
   const channels = useQuery({
@@ -310,13 +312,18 @@ export function Dashboard({ tab, monitorId }: { tab: Tab; monitorId?: string }) 
     onSuccess: () => client.invalidateQueries(),
   });
   const bulk = useMutation({
-    mutationFn: async (input: { paused: boolean; monitorIds: string[] }) => {
+    mutationFn: async (
+      input: { monitorIds: string[] } & ({ paused: boolean } | { groupName: string | null }),
+    ) => {
       try {
-        return await api("/api/v1/monitors/bulk-pause", {
-          method: "POST",
-          body: JSON.stringify(input),
-          signal: AbortSignal.timeout(10000),
-        });
+        return await api(
+          "groupName" in input ? "/api/v1/monitors/bulk-group" : "/api/v1/monitors/bulk-pause",
+          {
+            method: "POST",
+            body: JSON.stringify(input),
+            signal: AbortSignal.timeout(10000),
+          },
+        );
       } catch (error) {
         throw new Error(
           (error instanceof Error ? error.message : "Bulk change failed") +
@@ -324,7 +331,8 @@ export function Dashboard({ tab, monitorId }: { tab: Tab; monitorId?: string }) 
         );
       }
     },
-    onSuccess: () => {
+    onSuccess: (_, input) => {
+      if ("groupName" in input) setGroupName("");
       setSelectedIds([]);
       void client.invalidateQueries({ queryKey: ["monitors"] });
       void client.invalidateQueries({ queryKey: ["monitor"] });
@@ -351,11 +359,26 @@ export function Dashboard({ tab, monitorId }: { tab: Tab; monitorId?: string }) 
   const items = monitors.data?.items ?? [],
     up = items.filter((m) => m.status === "up" && !m.paused).length,
     down = items.filter((m) => m.status === "down" && !m.paused).length;
+  const groups = monitorGroups(items);
+  const groupOptions = [
+    { value: "all", label: t("All groups") },
+    { value: "group:", label: t("Ungrouped") },
+    ...Array.from(groups)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([name, group]) => ({
+        value: "group:" + name,
+        label: monitors.data?.truncated
+          ? name
+          : name + " (" + group.count + ") · " + t(group.status),
+      })),
+  ];
+  const currentGroup = groupOptions.some((o) => o.value === groupFilter) ? groupFilter : "all";
   const visible = filterMonitors(
     items,
     search,
     tagFilter === "all" ? null : tagFilter.slice(4),
     statusFilter,
+    currentGroup === "all" ? null : currentGroup.slice(6),
   );
   const activeIds = selectedIds.filter((id) => visible.some((m) => m.id === id));
   const close = () => {
@@ -519,6 +542,33 @@ export function Dashboard({ tab, monitorId }: { tab: Tab; monitorId?: string }) 
                       </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-3 border-b p-5">
+                      {groups.size > 0 && (
+                        <Select
+                          items={groupOptions}
+                          value={currentGroup}
+                          disabled={bulk.isPending}
+                          onValueChange={(value) => {
+                            setGroupFilter(value ?? "all");
+                            setSelectedIds([]);
+                          }}
+                        >
+                          <SelectTrigger aria-label={t("Filter by group")}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {groupOptions.map((o) => (
+                              <SelectItem key={o.value} value={o.value}>
+                                {o.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                      {groups.size > 0 && monitors.data?.truncated && (
+                        <p className="text-sm">
+                          {t("Group health unavailable: only the first 100 monitors are shown.")}
+                        </p>
+                      )}
                       <Select
                         value={tagFilter}
                         items={[
@@ -625,6 +675,53 @@ export function Dashboard({ tab, monitorId }: { tab: Tab; monitorId?: string }) 
                       >
                         {t("Resume selected")}
                       </Button>
+                      {activeIds.length > 0 && (
+                        <form
+                          className="flex flex-wrap items-center gap-2"
+                          onSubmit={(event) => {
+                            event.preventDefault();
+                            if (groupName.trim() && !bulk.isPending && !monitors.error)
+                              bulk.mutate({ groupName, monitorIds: activeIds });
+                          }}
+                        >
+                          <Input
+                            className="w-48"
+                            list="monitor-groups"
+                            aria-label={t("Group name")}
+                            placeholder={t("Group name")}
+                            maxLength={60}
+                            value={groupName}
+                            disabled={bulk.isPending}
+                            onChange={(e) => setGroupName(e.target.value)}
+                          />
+                          <datalist id="monitor-groups">
+                            {Array.from(groups.keys(), (name) => (
+                              <option key={name} value={name} />
+                            ))}
+                          </datalist>
+                          <Button
+                            type="submit"
+                            variant="outline"
+                            disabled={
+                              !groupName.trim() || bulk.isPending || Boolean(monitors.error)
+                            }
+                          >
+                            {t("Move to group")}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={
+                              bulk.isPending ||
+                              Boolean(monitors.error) ||
+                              !visible.some((m) => m.groupName && activeIds.includes(m.id))
+                            }
+                            onClick={() => bulk.mutate({ groupName: null, monitorIds: activeIds })}
+                          >
+                            {t("Remove from group")}
+                          </Button>
+                        </form>
+                      )}
                       <ErrorNote error={bulk.error} />
                     </div>
                     {!items.length ? (
@@ -667,6 +764,9 @@ export function Dashboard({ tab, monitorId }: { tab: Tab; monitorId?: string }) 
                               <span>
                                 <span className="block text-sm font-medium">{m.name}</span>
                                 <span className="mt-1 block text-xs text-muted-foreground">
+                                  {m.groupName && (
+                                    <span className="break-all">{m.groupName} · </span>
+                                  )}
                                   {m.type.toUpperCase()}
                                   {t(" · every ")}
                                   {m.interval}
