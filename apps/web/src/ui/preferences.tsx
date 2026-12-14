@@ -60,7 +60,7 @@ export function Preferences() {
               onChange={() => select(value)}
               className="peer sr-only"
             />
-            <span className="grid size-8 place-items-center text-muted-foreground hover:text-foreground peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+            <span className="grid size-8 place-items-center text-muted-foreground hover:text-foreground peer-checked:bg-foreground/10 peer-checked:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
               <Icon className="size-4" aria-hidden="true" />
             </span>
           </label>
