@@ -6,7 +6,7 @@ The choice is local to this browser and application origin. Only the validated t
 
 ## Theme
 
-Beside the language selector, choose the sun for **Light**, the moon for **Dark**, or the monitor for **System**. System follows your device, including changes while the page is open. Switching themes keeps unsaved edits.
+Open the theme dropdown beside the language selector. Choose **Light** (sun), **Dark** (moon), or **System** (monitor). System follows your device, including changes while the page is open. Switching themes keeps unsaved edits.
 
 The dashboard and public status pages share this browser's choice on the same origin. It syncs across tabs through `ispeachy.theme` in localStorage. Clearing the preference restores **System**. If storage is blocked, the choice lasts until you reload. Visitors choose independently; publishing a status page does not set its theme for others.
 

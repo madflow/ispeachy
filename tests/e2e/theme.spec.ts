@@ -13,18 +13,19 @@ test("device appearance, keyboard overrides, first paint and cross-tab preferenc
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
   const html = page.locator("html");
-  const theme = page.getByRole("radiogroup", { name: "Theme", exact: true });
-  const system = theme.getByRole("radio", { name: "System" });
-  const dark = theme.getByRole("radio", { name: "Dark" });
-  await expect(system).toBeChecked();
+  const theme = page.getByRole("combobox", { name: "Theme", exact: true });
+  await expect(theme).toContainText("System");
   await expect(html).toHaveCSS("color-scheme", "dark");
   await page.emulateMedia({ colorScheme: "light" });
   await expect(html).toHaveCSS("color-scheme", "light");
   const email = page.getByLabel("Email", { exact: true });
   await email.fill("admin@example.com");
-  await system.press("ArrowLeft");
-  await expect(dark).toBeFocused();
-  await expect(dark).toBeChecked();
+  await theme.press("Enter");
+  await expect(page.getByRole("option", { name: "Dark" })).toBeVisible();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect(theme).toContainText("Dark");
   await expect(email).toHaveValue("admin@example.com");
   await expect(html).toHaveCSS("color-scheme", "dark");
 
@@ -40,13 +41,13 @@ test("device appearance, keyboard overrides, first paint and cross-tab preferenc
     observer.observe(document, { childList: true, subtree: true });
   });
   await page.reload();
-  await expect(dark).toBeChecked();
+  await expect(theme).toContainText("Dark");
   expect(await page.evaluate(() => performance.getEntriesByName("initial-dark").length)).toBe(1);
   await email.fill("admin@example.com");
   await page.getByLabel("Password", { exact: true }).fill("e2e-admin-password-123");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Monitors", exact: true })).toBeVisible();
-  await expect(dark).toBeChecked();
+  await expect(theme).toContainText("Dark");
   const visitor = await context.newPage();
   await visitor.emulateMedia({ colorScheme: "dark" });
   await visitor.route("**/api/public/status/theme-test", (route) =>
@@ -79,20 +80,20 @@ test("device appearance, keyboard overrides, first paint and cross-tab preferenc
       return (luminance(style.color) + 0.05) / (luminance(style.backgroundColor) + 0.05);
     });
   expect(await contrast()).toBeGreaterThanOrEqual(4.5);
-  await theme.getByTitle("Light").click();
+  await theme.click();
+  await page.getByRole("option", { name: "Light", exact: true }).click();
   await expect(visitor.locator("html")).toHaveCSS("color-scheme", "light");
   expect(1 / (await contrast())).toBeGreaterThanOrEqual(4.5);
   await visitor.setViewportSize({ width: 320, height: 680 });
   await visitor.getByRole("combobox", { name: "Language / Sprache" }).click();
   await visitor.getByRole("option", { name: "Deutsch" }).click();
-  const design = visitor.getByRole("radiogroup", { name: "Design" });
-  await expect(design.getByRole("radio", { name: "Hell" })).toBeChecked();
-  await expect(design.getByRole("radio", { name: "Dunkel" })).toBeVisible();
-  await design.getByTitle("System").click();
+  const design = visitor.getByRole("combobox", { name: "Design" });
+  await expect(design).toContainText("Hell");
+  await design.click();
+  await expect(visitor.getByRole("option", { name: "Dunkel" })).toBeVisible();
+  await visitor.getByRole("option", { name: "System" }).click();
   await expect(visitor.locator("html")).toHaveCSS("color-scheme", "dark");
-  await expect(
-    page.getByRole("radiogroup", { name: "Design" }).getByRole("radio", { name: "System" }),
-  ).toBeChecked();
+  await expect(page.getByRole("combobox", { name: "Design" })).toContainText("System");
   await expect(html).toHaveCSS("color-scheme", "light");
   expect(
     await visitor.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
