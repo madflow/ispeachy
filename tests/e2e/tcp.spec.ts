@@ -1,5 +1,7 @@
 import { test, expect } from "./fixtures";
 
+test.use({ trace: "off", screenshot: "off", video: "off" });
+
 test("administrator creates, edits and assigns a TCP monitor with protocol-aware executors", async ({
   page,
 }) => {
@@ -15,18 +17,16 @@ test("administrator creates, edits and assigns a TCP monitor with protocol-aware
   });
   expect(createdAgent.status()).toBe(201);
   const agent = (await createdAgent.json()) as { id: string; enrollmentToken: string };
-  expect(
-    (
-      await page.request.post("/api/agent/enroll", {
-        data: {
-          token: agent.enrollmentToken,
-          protocolVersion: 1,
-          version: "test",
-          capabilities: ["tcp"],
-        },
-      })
-    ).status(),
-  ).toBe(201);
+  const enrollment = await page.request.post("/api/agent/enroll", {
+    data: {
+      token: agent.enrollmentToken,
+      protocolVersion: 1,
+      version: "test",
+      capabilities: ["tcp"],
+    },
+  });
+  expect(enrollment.status()).toBe(201);
+  const headers = { authorization: "Bearer " + (await enrollment.json()).credential };
   const httpOnly = (await (
     await page.request.post("/api/v1/agents", {
       headers: { origin },
@@ -88,12 +88,38 @@ test("administrator creates, edits and assigns a TCP monitor with protocol-aware
   };
   expect(detail.agentId).toBe(agent.id);
   expect(detail.config).toMatchObject({ type: "tcp", port: 8443 });
-  await page.getByRole("button", { name: "Test check", exact: true }).click();
-  await expect(
-    page.getByText("Manual agent checks are not supported yet; no fallback was executed", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  const language = page.getByRole("combobox", { name: "Language / Sprache", exact: true });
+  await language.click();
+  await page.getByRole("option", { name: "Deutsch", exact: true }).click();
+  const queued = page.waitForResponse(
+    (response) => response.url().endsWith("/test") && response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Testprüfung", exact: true }).press("Enter");
+  const receipt = await queued;
+  expect(receipt.status()).toBe(202);
+  const { jobId } = await receipt.json();
+  await expect(page.getByText("Testprüfung läuft…", { exact: true })).toBeVisible();
+  const batch = await page.request.post("/api/agent/jobs/poll", { headers });
+  const { lease } = (await batch.json()).items.find(
+    (job: { jobId: string }) => job.jobId === jobId,
+  );
+  const response = await page.request.post("/api/agent/results", {
+    headers,
+    data: {
+      protocolVersion: 1,
+      jobId,
+      lease,
+      result: {
+        success: true,
+        observation: { ok: false, message: "ignored", latency: 12, observedAt: Date.now() },
+      },
+    },
+  });
+  expect(response.status()).toBe(200);
+  await expect(page.getByText(/Agentenprüfung fehlgeschlagen · 12/)).toBeVisible();
+  await language.click();
+  await page.getByRole("option", { name: "English", exact: true }).click();
+  await expect(page.getByText(/Agent check failed · 12/)).toBeVisible();
   // A Workers-like profile must require a compatible agent rather than offer native TCP.
   await page.route("**/api/v1/settings", (route) =>
     route.fulfill({ json: { applicationProtocols: ["http"] } }),

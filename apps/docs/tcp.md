@@ -30,7 +30,7 @@ Administrator API example on Node/Docker or native Cloudflare (`POST /api/v1/mon
 
 Replace the example hostname with your own reachable public TCP service. A connection on port 443 passes even if the service does not speak HTTPS. For agent execution, replace `agentId: null` with a compatible enrolled agent UUID. The same optional field is supported on ordinary monitor updates; omitting it on update preserves the existing assignment. Assignment is stored separately from encrypted probe configuration. `PUT /api/v1/monitors/:id/agent` remains available; detaching TCP from an agent is rejected unless the application runtime supports TCP.
 
-Valid ports are integers from 1–65535, timeouts are 1–10 seconds and intervals remain at least 60 seconds. HTTP status/keyword/inversion settings do not apply; TCP inversion is rejected. Manual test checks work for application-executed TCP monitors under the shared ten-tests/hour limiter. Assigned agent monitors return an explicit HTTP 409 for manual tests; no native check is substituted.
+Valid ports are integers from 1–65535, timeouts are 1–10 seconds and intervals remain at least 60 seconds. HTTP status/keyword/inversion settings do not apply; TCP inversion is rejected. **Test check** uses the configured executor, including an [assigned agent](agents.md), without fallback or changes to scheduled history.
 
 ## Policy, timing and results
 

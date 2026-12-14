@@ -1722,13 +1722,26 @@ function MonitorDetail({
     }),
     client = useQueryClient();
   const action = useMutation({
-    mutationFn: async (type: "delete" | "rotate" | "test") =>
-      api<{ pushToken?: string; message?: string; latency?: number | null }>(
+    mutationFn: async (type: "delete" | "rotate" | "test") => {
+      type Result = {
+        pushToken?: string;
+        message?: string;
+        latency?: number | null;
+        jobId?: string;
+      };
+      const path =
         "/api/v1/monitors/" +
-          monitor.id +
-          (type === "rotate" ? "/rotate-token" : type === "test" ? "/test" : ""),
-        { method: type === "delete" ? "DELETE" : "POST" },
-      ),
+        monitor.id +
+        (type === "rotate" ? "/rotate-token" : type === "test" ? "/test" : "");
+      let result = await api<Result>(path, { method: type === "delete" ? "DELETE" : "POST" });
+      // Only poll the receipt. Retrying POST would run another target check.
+      for (let attempt = 0; result.jobId && attempt < 23; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        result = await api<Result>(path + "/" + result.jobId);
+      }
+      if (result.jobId) throw new Error("Agent test unavailable or expired");
+      return result;
+    },
     onSuccess: (_data, type) => {
       client.invalidateQueries({ queryKey: ["monitors"] });
       if (type === "delete") onClose();
@@ -1790,6 +1803,9 @@ function MonitorDetail({
           </div>
         </div>
         <ErrorNote error={action.error ?? data.error} />
+        {action.isPending && action.variables === "test" && (
+          <p role="status">{t("Running test check…")}</p>
+        )}
         {action.data?.message && (
           <p role="status" className="rounded-lg bg-muted p-3 text-sm">
             {t(action.data.message)} · {formatLatency(action.data.latency, language)}

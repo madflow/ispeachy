@@ -75,4 +75,4 @@ Timeouts are 1–10 seconds, intervals remain at least 60 seconds. Latency measu
 
 A missing record (NXDOMAIN/NODATA/empty answer) or expected-answer mismatch is a failed target observation: by default, DOWN after two failed scheduled observations, recovery after one success. Resolver timeouts, SERVFAIL/REFUSED, connectivity/resource errors, policy failures, caller cancellation and missed jobs are infrastructure failures/stale coverage, not evidence that the target's DNS records disappeared. These failures do not create target DOWN alerts.
 
-History, latency charts, incidents, maintenance suppression and signed/provider notification routing reuse the existing state pipeline. Native Node manual tests share the ten-tests/hour limiter. Assigned-agent manual tests still return explicit HTTP 409 without substituting a native check.
+History, latency charts, incidents, maintenance suppression and signed/provider notification routing reuse the existing state pipeline. **Test check** uses the configured executor, including an [assigned agent](agents.md), without fallback or changes to scheduled history.

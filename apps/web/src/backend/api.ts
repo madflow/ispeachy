@@ -46,6 +46,8 @@ import {
   assignMonitorAgent,
   monitorExecutionGuard,
   pollAgentJobs,
+  manualAgentCheck,
+  queueManualAgentCheck,
   submitAgentResult,
 } from "@ispeachy/domain";
 import { z } from "zod";
@@ -566,6 +568,12 @@ export function createApi(rt: Runtime) {
       ? c.json({ pushToken: token })
       : c.json({ error: { code: "NOT_FOUND", message: "Push monitor not found" } }, 404);
   });
+  const unavailable = { error: { code: "CONFLICT", message: "Agent test unavailable or expired" } };
+  app.get("/api/v1/monitors/:id/test/:jobId", async (c) => {
+    const result = await manualAgentCheck(rt.store, c.req.param("id"), c.req.param("jobId"));
+    if (!result) return c.json(unavailable, 409);
+    return c.json(result, "jobId" in result ? 202 : 200);
+  });
   app.post("/api/v1/monitors/:id/test", async (c) => {
     const monitor = await rt.store.db
       .select()
@@ -592,16 +600,6 @@ export function createApi(rt: Runtime) {
         },
         409,
       );
-    if (monitor.agentId !== null)
-      return c.json(
-        {
-          error: {
-            code: "CONFLICT",
-            message: "Manual agent checks are not supported yet; no fallback was executed",
-          },
-        },
-        409,
-      );
     const now = Date.now(),
       windowStart = now - 3600000;
     const permit = await rt.store.db
@@ -624,6 +622,11 @@ export function createApi(rt: Runtime) {
         },
         429,
       );
+    if (monitor.agentId !== null) {
+      const result = await queueManualAgentCheck(rt.store, monitor, now);
+      if (!result) return c.json(unavailable, 409);
+      return c.json(result, "jobId" in result ? 202 : 200);
+    }
     return c.json(await rt.execute({ id: monitor.id, slot: now, expiresAt: now + 15000, config }));
   });
   app.get("/api/v1/monitors/:id/history", async (c) =>
@@ -1071,6 +1074,14 @@ export function createApi(rt: Runtime) {
         responses: {
           "200": { description: "Success" },
           "201": { description: "Created" },
+          ...(path.startsWith("/api/v1/monitors/{id}/test")
+            ? {
+                "202": {
+                  description:
+                    "Agent test pending; poll GET /api/v1/monitors/{id}/test/{jobId} before expiresAt",
+                },
+              }
+            : {}),
           "400": { description: "Invalid input" },
           "401": { description: "Authentication required" },
           "403": { description: "Forbidden" },

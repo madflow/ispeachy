@@ -2,7 +2,7 @@
 
 ICMP is available **only through an explicitly opted-in Linux user-hosted agent**. It is not a native Cloudflare, application/Node, or strict HTTP gateway check.
 
-Choose **ICMP ping (agent)**, enter a public **Host** (hostname or IP, not URL or port), and select an enrolled agent advertising `icmp`. Older/default agents cannot receive these jobs. The form never selects an executor automatically; no compatible agent means Save is disabled. Edit preserves assignment. Assigned manual tests currently return 409 without running a fallback; scheduled checks perform the probe.
+Choose **ICMP ping (agent)**, enter a public **Host** (hostname or IP, not URL or port), and select an enrolled agent advertising `icmp`. Older/default agents cannot receive these jobs. The form never selects an executor automatically; no compatible agent means Save is disabled. Edit preserves assignment. **Test check** uses the configured executor, including an [assigned agent](agents.md), without fallback or changes to scheduled history.
 
 ## Measurement and failures
 

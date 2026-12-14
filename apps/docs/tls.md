@@ -26,7 +26,7 @@ Example for the Node/Docker administrator API (`POST /api/v1/monitors`):
 }
 ```
 
-On Cloudflare, replace `agentId: null` with a compatible agent UUID. Native Node manual tests use the existing rate limit; assigned-agent manual tests still return HTTP 409 without falling back to a native check.
+On Cloudflare, replace `agentId: null` with a compatible agent UUID. **Test check** uses the configured executor, including an [assigned agent](agents.md), without fallback or changes to scheduled history.
 
 ## Certificate policy and destination safety
 

@@ -26,6 +26,8 @@ import {
   assignMonitorAgent,
   monitorExecutionGuard,
   pollAgentJobs,
+  queueManualAgentCheck,
+  manualAgentCheck,
   submitAgentResult,
   schedule,
   maintenanceFor,
@@ -197,10 +199,14 @@ it("atomically commits leased agent results and rolls back all side effects on D
     },
     now,
   );
+  const before = (await store.db.select().from(monitors).where(eq(monitors.id, monitor.id)).get())!;
+  const queued = await queueManualAgentCheck(store, before, now);
+  if (!queued || !("jobId" in queued)) throw new Error("Missing manual job");
   const polled = await pollAgentJobs(store, key, enrolled.credential, now + 1000);
   expect(polled.status).toBe("ok");
   if (polled.status !== "ok") throw new Error("Expected poll");
-  const job = polled.items.find((j) => j.job.id === monitor.id)!;
+  const manual = polled.items.find((j) => j.jobId === queued.jobId)!;
+  const job = polled.items.find((j) => j.job.id === monitor.id && j.jobId !== queued.jobId)!;
   expect(job).toBeDefined();
   const result = {
     protocolVersion: 1,
@@ -211,6 +217,17 @@ it("atomically commits leased agent results and rolls back all side effects on D
       observation: { ok: false, latency: 10, message: "Failure", observedAt: now + 2000 },
     },
   };
+  const testResult = { ...result, jobId: manual.jobId, lease: manual.lease };
+  expect(await submitAgentResult(store, key, enrolled.credential, testResult, now + 2000)).toBe(
+    "accepted",
+  );
+  expect(await manualAgentCheck(store, monitor.id, manual.jobId, now + 3000)).toMatchObject({
+    ok: false,
+    message: "Agent check failed",
+  });
+  expect(await store.db.select().from(monitors).where(eq(monitors.id, monitor.id)).get()).toEqual(
+    before,
+  );
   const failingStore = {
     ...store,
     atomic: (queries: Parameters<typeof store.atomic>[0]) =>

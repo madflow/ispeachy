@@ -620,8 +620,9 @@ export const german = {
   "Operation failed": "Vorgang fehlgeschlagen",
   "Not found": "Nicht gefunden",
   "Monitor not found": "Monitor nicht gefunden",
-  "Manual agent checks are not supported yet; no fallback was executed":
-    "Manuelle Agentenprüfungen werden noch nicht unterstützt; es wurde keine Ersatzausführung ausgeführt",
+  "Running test check…": "Testprüfung läuft…",
+  "Agent check failed": "Agentenprüfung fehlgeschlagen",
+  "Agent test unavailable or expired": "Agententest nicht verfügbar oder abgelaufen",
   "Probe execution unavailable": "Prüfausführung nicht verfügbar",
   "Agent execution unavailable": "Agentenausführung nicht verfügbar",
   "Awaiting first check": "Warten auf die erste Prüfung",

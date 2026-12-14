@@ -86,12 +86,12 @@ test("administrator configures DNS assertions, resolver and capability-aware exe
     dnsMatch: "exact",
     expectedAnswers: ["2001:db8::10"],
   });
-  await page.getByRole("button", { name: "Test check", exact: true }).click();
-  await expect(
-    page.getByText("Manual agent checks are not supported yet; no fallback was executed", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  const queued = page.waitForResponse(
+    (response) => response.url().endsWith("/test") && response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Test check", exact: true }).press("Enter");
+  expect((await queued).status()).toBe(202);
+  await expect(page.getByText("Running test check…", { exact: true })).toBeVisible();
   await page.route("**/api/v1/settings", (route) =>
     route.fulfill({ json: { applicationProtocols: ["http", "dns"], nativeWorker: true } }),
   );

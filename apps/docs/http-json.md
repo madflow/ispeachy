@@ -41,7 +41,7 @@ Administrator API example (`POST /api/v1/monitors`):
 }
 ```
 
-`agentId: null` selects the application executor. To use an agent, provide an explicitly enrolled JSON-capable agent UUID. Omitted `agentId` on an update preserves assignment. Assigned-agent manual checks still return HTTP 409 without executing natively.
+`agentId: null` selects the application executor. To use an agent, provide an explicitly enrolled JSON-capable agent UUID. Omitted `agentId` on an update preserves assignment. **Test check** uses the configured executor, including an [assigned agent](agents.md), without fallback or changes to scheduled history.
 
 ## Pointer and comparison semantics
 

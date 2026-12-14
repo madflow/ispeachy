@@ -85,7 +85,6 @@ it("enforces TLS executor selection, threshold validation and assignment retenti
   expect(detail.agentId).toBe(tls.id);
   expect(detail.config).toMatchObject({ tlsWarnDays: 45, tlsFailDays: 7 });
   expect(detail.config).not.toHaveProperty("agentId");
-  expect((await request(`/api/v1/monitors/${id}/test`, "POST")).status).toBe(409);
   expect((await request(`/api/v1/monitors/${id}/agent`, "PUT", { agentId: null })).status).toBe(
     409,
   );
@@ -97,6 +96,7 @@ it("enforces TLS executor selection, threshold validation and assignment retenti
   const jobs = await pollAgentJobs(store, key, tls.credential, now + 1000);
   if (jobs.status !== "ok") throw new Error("poll failed");
   expect(jobs.items).toHaveLength(1);
+  expect((await request(`/api/v1/monitors/${id}/test`, "POST")).status).toBe(202);
   expect(jobs.items[0].job.config.type).toBe("tls");
   expect(await pollAgentJobs(store, key, old.credential, now + 1000)).toMatchObject({
     status: "ok",

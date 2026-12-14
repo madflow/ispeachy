@@ -54,7 +54,7 @@ These are absent as independently executed monitor types on **all** Ispeachy exe
 | Certificate inspection                                | Partial     | No OCSP, STARTTLS or intermediate-expiry warnings                              |
 | Push compatibility                                    | Partial     | Token rotation, grace, status, message and latency; not full API compatibility |
 | Scheduled intervals                                   | Partial     | 60–86,400 seconds on every profile; no 20-second cadence                       |
-| Manual test check                                     | Partial     | Application-executed active monitors only; no agent dispatch                   |
+| Manual test check                                     | Implemented | Application or assigned agent; no scheduled state changes                      |
 | Configurable retries and incident thresholds          | Implemented | Per-monitor streaks and scheduled confirmation interval                        |
 | Per-monitor proxy                                     | Missing     | The operator's strict egress gateway is not a selectable proxy                 |
 | Private-network targets                               | Missing     | Blocked by destination policy, including on agents                             |

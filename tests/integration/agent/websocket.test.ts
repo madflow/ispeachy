@@ -102,7 +102,6 @@ it("requires explicit compatible execution, preserves encrypted settings/assignm
   expect(JSON.stringify(await store.db.select().from(monitors).all())).not.toMatch(
     /private request|changed private text/,
   );
-  expect((await request(`/api/v1/monitors/${id}/test`, "POST")).status).toBe(409);
   for (const agentId of [null, old.id])
     expect((await request(`/api/v1/monitors/${id}/agent`, "PUT", { agentId })).status).toBe(409);
   const now = Date.now();
@@ -114,6 +113,7 @@ it("requires explicit compatible execution, preserves encrypted settings/assignm
   const jobs = await pollAgentJobs(store, key, ws.credential, now + 1000);
   if (jobs.status !== "ok") throw new Error("poll failed");
   expect(jobs.items).toHaveLength(1);
+  expect((await request(`/api/v1/monitors/${id}/test`, "POST")).status).toBe(202);
   expect(jobs.items[0].job.config).toMatchObject({
     type: "websocket",
     wsExpected: "changed private text",

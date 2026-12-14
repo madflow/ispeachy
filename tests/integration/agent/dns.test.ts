@@ -90,7 +90,6 @@ it("requires DNS-capable agents on Workers, retains assignment/assertions, and b
   expect(detail.agentId).toBe(dns.id);
   expect(detail.config).toMatchObject({ dnsMatch: "exact", expectedAnswers: ["192.0.2.10"] });
   expect(detail.config).not.toHaveProperty("agentId");
-  expect((await request(`/api/v1/monitors/${id}/test`, "POST")).status).toBe(409);
   expect((await request(`/api/v1/monitors/${id}/agent`, "PUT", { agentId: null })).status).toBe(
     409,
   );
@@ -103,6 +102,7 @@ it("requires DNS-capable agents on Workers, retains assignment/assertions, and b
   expect(polled.status).toBe("ok");
   if (polled.status !== "ok") throw new Error("Expected poll");
   expect(polled.items).toHaveLength(1);
+  expect((await request(`/api/v1/monitors/${id}/test`, "POST")).status).toBe(202);
   expect(polled.items[0].job.config.type).toBe("dns");
   expect(await pollAgentJobs(store, key, old.credential, now + 1000)).toMatchObject({
     status: "ok",

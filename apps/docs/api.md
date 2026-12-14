@@ -67,7 +67,8 @@ curl --fail-with-body --silent --show-error \
 
 A new monitor returns **201** with its `id`. The UUID in `Idempotency-Key` becomes the monitor ID. If the response is lost, look up that ID before retrying. Reusing an existing ID returns the existing monitor, **not** an update or a replay of a one-time push token.
 
-- `POST /api/v1/monitors/:id/test` runs a manual application check without changing scheduled state. Agent-assigned checks return **409** instead of running locally. For push monitors, send a heartbeat instead.
+- `POST /api/v1/monitors/:id/test` tests the configured executor without changing scheduled state. Application checks return the observation directly. For push monitors, send a heartbeat instead. The installation limit is ten tests per hour.
+- For an assigned agent, **202** returns `{ "jobId": "…", "expiresAt": 1780000045000 }` (Unix milliseconds). Poll `GET /api/v1/monitors/:id/test/:jobId` every two seconds with the administrator session. **202** means pending; **200** returns `ok`, `message`, `latency` and `observedAt`. The job and result expire 45 seconds after submission. **409** means unavailable, invalidated or expired, not target downtime. Check the [agent and assignment](agents.md) before starting another test. Do not retry POST to retrieve a result.
 - `GET /api/v1/monitors/:id/history?hours=24&aggregate=hourly` reads scheduled results. Allow time for the scheduler to run.
 - `PUT /api/v1/monitors/:id` replaces the configuration. Start from the private `config`, not the summary or the whole response. Preserve the monitor type. Omit `agentId` to keep the assignment; use `null` only to select a compatible application executor.
 

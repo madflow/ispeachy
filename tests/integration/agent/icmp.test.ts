@@ -79,7 +79,7 @@ it("requires an explicitly compatible agent even when local protocols claim ICMP
     config: { host: input.host },
   });
   expect(JSON.stringify(await store.db.select().from(monitors))).not.toContain(input.host);
-  expect((await request("/api/v1/monitors/" + id + "/test", "POST")).status).toBe(409);
+  expect((await request("/api/v1/monitors/" + id + "/test", "POST")).status).toBe(202);
   expect(await assignMonitorAgent(store, id, { agentId: null }, ["icmp"])).toBe("conflict");
   expect(await assignMonitorAgent(store, id, { agentId: old.id })).toBe("conflict");
   await schedule(store, key, execute, Date.now());

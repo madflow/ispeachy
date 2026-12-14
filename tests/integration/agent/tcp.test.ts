@@ -81,7 +81,7 @@ it("requires compatible agents on HTTP-only Workers and preserves assignment on 
   expect(response.status).toBe(201);
   const created = (await response.json()) as { id: string; agentId: string };
   expect(created.agentId).toBe(tcp.id);
-  expect((await request(`/api/v1/monitors/${created.id}/test`, "POST")).status).toBe(409);
+  expect((await request(`/api/v1/monitors/${created.id}/test`, "POST")).status).toBe(202);
   expect(
     (await request(`/api/v1/monitors/${created.id}`, "PUT", { ...input, port: 8443 })).status,
   ).toBe(200);

@@ -95,12 +95,12 @@ test("administrator creates, edits and assigns typed JSON assertions without HTT
     { pointer: "/ready", operator: "equals", value: true },
     { pointer: "/items/0", operator: "exists" },
   ]);
-  await page.getByRole("button", { name: "Test check", exact: true }).click();
-  await expect(
-    page.getByText("Manual agent checks are not supported yet; no fallback was executed", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  const queued = page.waitForResponse(
+    (response) => response.url().endsWith("/test") && response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Test check", exact: true }).press("Enter");
+  expect((await queued).status()).toBe(202);
+  await expect(page.getByText("Running test check…", { exact: true })).toBeVisible();
   expect((await page.request.delete(`/api/v1/monitors/${id}`, { headers: { origin } })).ok()).toBe(
     true,
   );

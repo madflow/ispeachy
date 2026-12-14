@@ -71,7 +71,7 @@ export async function expireAgentJobs(store: Store, now: number) {
   await store.atomic([
     sql`UPDATE monitors SET status='stale',message='Agent result overdue',lease=NULL,lease_until=0
       WHERE paused=0 AND EXISTS(SELECT 1 FROM agent_jobs WHERE monitor_id=monitors.id
-        AND lease=monitors.lease AND monitor_version=monitors.version AND completion_token IS NULL
+        AND manual=0 AND lease=monitors.lease AND monitor_version=monitors.version AND completion_token IS NULL
         AND id IN (SELECT id FROM agent_jobs WHERE expires_at<=${now} LIMIT 1000))`,
     sql`DELETE FROM agent_jobs WHERE id IN (SELECT id FROM agent_jobs WHERE expires_at<=${now} LIMIT 1000)`,
   ]);
@@ -109,6 +109,52 @@ export async function queueAgentJob(
       AND EXISTS(SELECT 1 FROM agents WHERE id=${agent.id} AND credential_hash=${agent.credentialHash} AND revoked_at IS NULL
         AND EXISTS(SELECT 1 FROM json_each(agents.capabilities) WHERE value=${monitor.type}))`,
   ]);
+}
+
+// Manual checks own their job lease, never the monitor's scheduled lease.
+const currentManualJob = sql`agent_jobs.manual=1 AND EXISTS(
+  SELECT 1 FROM monitors m JOIN agents a ON a.id=m.agent_id
+  WHERE m.id=agent_jobs.monitor_id AND m.version=agent_jobs.monitor_version AND m.paused=0
+    AND a.id=agent_jobs.agent_id AND a.credential_hash=agent_jobs.credential_hash AND a.revoked_at IS NULL
+    AND EXISTS(SELECT 1 FROM json_each(a.capabilities) WHERE value=m.type))`;
+
+export async function manualAgentCheck(
+  store: Store,
+  monitorId: string,
+  jobId: string,
+  now = Date.now(),
+) {
+  const job = await store.db
+    .select({
+      result: agentJobs.manualResult,
+      completion: agentJobs.completionToken,
+      expiresAt: agentJobs.expiresAt,
+    })
+    .from(agentJobs)
+    .where(
+      and(
+        eq(agentJobs.id, jobId),
+        eq(agentJobs.monitorId, monitorId),
+        gt(agentJobs.expiresAt, now),
+        currentManualJob,
+      ),
+    )
+    .get();
+  if (!job || (job.completion && !job.result)) return null;
+  return job.result ?? { jobId, expiresAt: job.expiresAt };
+}
+
+export async function queueManualAgentCheck(store: Store, monitor: Monitor, now = Date.now()) {
+  const id = crypto.randomUUID();
+  await store.atomic([
+    sql`INSERT INTO agent_jobs(id,agent_id,credential_hash,monitor_id,monitor_version,slot,lease,expires_at,manual)
+      SELECT ${id},a.id,a.credential_hash,m.id,m.version,${now},${crypto.randomUUID()},${now + 45000},1
+      FROM monitors m JOIN agents a ON a.id=m.agent_id
+      WHERE m.id=${monitor.id} AND m.version=${monitor.version} AND m.paused=0
+        AND a.id=${monitor.agentId} AND a.last_seen>${now - 90000}
+        AND ${monitorExecutionGuard(monitor.type, monitor.agentId)}`,
+  ]);
+  return manualAgentCheck(store, monitor.id, id, now);
 }
 
 export async function pollAgentJobs(
@@ -165,6 +211,8 @@ export async function pollAgentJobs(
           isNull(agentJobs.deliveredAt),
           isNull(agentJobs.completionToken),
           sql`EXISTS(SELECT 1 FROM monitors WHERE id=agent_jobs.monitor_id AND type IN ('http','http-json','tcp','dns','tls','websocket','icmp')
+            AND agent_id=agent_jobs.agent_id AND version=agent_jobs.monitor_version AND paused=0
+            AND (agent_jobs.manual=1 OR lease=agent_jobs.lease)
             AND EXISTS(SELECT 1 FROM json_each(${JSON.stringify(agent.capabilities)}) WHERE value=monitors.type))`,
         ),
       )
@@ -172,7 +220,9 @@ export async function pollAgentJobs(
       .limit(available)
       .all();
     for (const candidate of candidates) {
-      const freshMonitor = sql`EXISTS(SELECT 1 FROM monitors WHERE id=${candidate.monitorId}
+      const freshMonitor = candidate.manual
+        ? currentManualJob
+        : sql`EXISTS(SELECT 1 FROM monitors WHERE id=${candidate.monitorId}
         AND agent_id=${agent.id} AND version=${candidate.monitorVersion} AND lease=${candidate.lease} AND paused=0
         AND (last_checked IS NULL OR last_checked<${candidate.slot}))`;
       const claimed = await store.db
@@ -199,7 +249,7 @@ export async function pollAgentJobs(
           and(
             eq(monitors.id, claimed.monitorId),
             eq(monitors.version, claimed.monitorVersion),
-            eq(monitors.lease, claimed.lease),
+            claimed.manual ? undefined : eq(monitors.lease, claimed.lease),
             eq(monitors.agentId, agent.id),
             eq(monitors.paused, false),
             sql`EXISTS(SELECT 1 FROM agents WHERE id=${agent.id} AND credential_hash=${agent.credentialHash} AND revoked_at IS NULL
@@ -266,12 +316,29 @@ export async function submitAgentResult(
         eq(monitors.id, job.monitorId),
         eq(monitors.agentId, agent.id),
         eq(monitors.version, job.monitorVersion),
-        eq(monitors.lease, job.lease),
+        job.manual ? undefined : eq(monitors.lease, job.lease),
         eq(monitors.paused, false),
       ),
     )
     .get();
   if (!monitor) return "conflict";
+  async function finishManual(result: typeof agentJobs.$inferSelect.manualResult) {
+    const updated = await store.db
+      .update(agentJobs)
+      .set({ completionToken: crypto.randomUUID(), manualResult: result })
+      .where(
+        and(
+          eq(agentJobs.id, inputResult.jobId),
+          eq(agentJobs.lease, inputResult.lease),
+          gt(agentJobs.expiresAt, clock()),
+          isNull(agentJobs.completionToken),
+          currentManualJob,
+        ),
+      )
+      .returning({ id: agentJobs.id })
+      .get();
+    return updated ? ("accepted" as const) : ("conflict" as const);
+  }
   if (inputResult.result.success) {
     const obs = inputResult.result.observation;
     // Accept neither results predating delivery nor future/stale agent timestamps.
@@ -298,6 +365,10 @@ export async function submitAgentResult(
       if (!summary) return "conflict";
       Object.assign(safeObservation, summary);
     }
+    if (job.manual) {
+      const { ok, message, latency, observedAt } = safeObservation;
+      return finishManual({ ok, message, latency, observedAt });
+    }
     return (await commitObservation(store, monitor, job.lease, job.slot, safeObservation, key, {
       jobId: job.id,
       agentId: agent.id,
@@ -307,6 +378,7 @@ export async function submitAgentResult(
       ? "accepted"
       : "conflict";
   }
+  if (job.manual) return finishManual(null);
   // Infrastructure errors consume the job without creating a target DOWN observation/incident.
   const receipt = crypto.randomUUID();
   const guard = sql`EXISTS(SELECT 1 FROM monitors WHERE id=${monitor.id} AND lease=${job.lease}

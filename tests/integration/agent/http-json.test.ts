@@ -94,7 +94,6 @@ it("rejects HTTP-only agents, preserves assertion/assignment edits and guards ag
   expect(detail.agentId).toBe(json.id);
   expect(detail.config.jsonAssertions).toEqual(jsonAssertions);
   expect(detail.config).not.toHaveProperty("agentId");
-  expect((await request(`/api/v1/monitors/${id}/test`, "POST")).status).toBe(409);
   expect((await request(`/api/v1/monitors/${id}/agent`, "PUT", { agentId: old.id })).status).toBe(
     409,
   );
@@ -107,6 +106,7 @@ it("rejects HTTP-only agents, preserves assertion/assignment edits and guards ag
   const jobs = await pollAgentJobs(store, key, json.credential, now + 1000);
   if (jobs.status !== "ok") throw new Error("poll failed");
   expect(jobs.items).toHaveLength(1);
+  expect((await request(`/api/v1/monitors/${id}/test`, "POST")).status).toBe(202);
   expect(jobs.items[0].job.config).toMatchObject({ type: "http-json", jsonAssertions });
   await store.db
     .update(agents)

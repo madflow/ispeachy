@@ -47,7 +47,7 @@ Example administrator API input (replace `agentId` with your enrolled agent’s 
 }
 ```
 
-Omit `wsSend` to send nothing; `"wsSend": ""` sends empty text in message mode. For handshake-only mode, omit message text. Omit `agentId` on an update to preserve the existing assignment; use `null` only when deliberately selecting a compatible application executor. Assigned **Test check** requests return HTTP 409 without executing a fallback. Node-local manual tests do not change scheduled history or monitor state.
+Omit `wsSend` to send nothing; `"wsSend": ""` sends empty text in message mode. For handshake-only mode, omit message text. Omit `agentId` on an update to preserve the existing assignment; use `null` only when deliberately selecting a compatible application executor. **Test check** uses the configured executor, including an [assigned agent](agents.md), without fallback or changes to scheduled history.
 
 ## Bounds and destination security
 

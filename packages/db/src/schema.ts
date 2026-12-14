@@ -179,6 +179,13 @@ export const agentJobs = sqliteTable(
     lease: text("lease").notNull(),
     expiresAt: integer("expires_at").notNull(),
     deliveredAt: integer("delivered_at"),
+    manual: integer("manual", { mode: "boolean" }).notNull().default(false),
+    manualResult: text("manual_result", { mode: "json" }).$type<{
+      ok: boolean;
+      message: string;
+      latency: number | null;
+      observedAt: number;
+    }>(),
     completionToken: text("completion_token"),
   },
   (t) => [index("agent_jobs_agent_idx").on(t.agentId)],

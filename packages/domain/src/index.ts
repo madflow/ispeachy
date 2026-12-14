@@ -25,6 +25,8 @@ export {
   assignMonitorAgent,
   monitorExecutionGuard,
   pollAgentJobs,
+  manualAgentCheck,
+  queueManualAgentCheck,
   submitAgentResult,
 } from "./agent-dispatch";
 export { seal, unseal, sha256 } from "./crypto";

@@ -38,7 +38,7 @@ Set `EGRESS_MODE=gateway` with `EGRESS_GATEWAY_URL` and `EGRESS_GATEWAY_TOKEN` o
 
 For backward compatibility, gateway credentials without an explicit mode select gateway mode. With no gateway URL and no explicit mode, native mode is selected. The deploy command rejects conflicting/incomplete settings. Wrangler sets gateway values only in gateway mode. Switching to native mode removes the gateway URL and makes any stored token inactive; omitted secrets are preserved remotely. Explicitly delete an old token through Wrangler if credential removal is required; secret deletion is itself a deployment.
 
-Manual tests return actionable `EXECUTION` errors (HTTP 503); scheduled execution failures produce stale coverage rather than fabricated target downtime. Target connection failures, unlike resolver/gateway/policy failures, remain failed observations.
+Application manual tests return actionable `EXECUTION` errors (HTTP 503); scheduled execution failures produce stale coverage rather than fabricated target downtime. Target connection failures, unlike resolver/gateway/policy failures, remain failed observations.
 
 [HTTP JSON assertions](http-json.md) use the same HTTP execution profiles and destination policy, with a dedicated monitor type and agent capability so older executors cannot ignore the assertions. Parsing is bounded; size/depth/value-budget failures and local resource/resolver errors yield stale coverage, while malformed JSON and assertion mismatches yield failed target observations. Responses and expected values are not copied into diagnostics.
 
@@ -50,7 +50,7 @@ Manual tests return actionable `EXECUTION` errors (HTTP 503); scheduled executio
 
 HTTP latency is elapsed target-request time through bounded response-body consumption, including redirects, the target fetch's own DNS/connect/TLS work, and network latency from the probe location. It is **not** server-only processing time, ping, or time to first byte. A request from your browser or local machine may follow a different network path.
 
-Separate public-DNS security preflight lookups are excluded from reported latency, but still count against the overall monitor timeout. Manual test responses include `timing.totalMs` (whole execution) and `timing.policyMs` (excluded security preflight) for diagnosis. Native Cloudflare mode reports target latency; strict gateway mode still includes the gateway round trip/transport overhead, and Docker/Node includes its actual pinned DNS lookup.
+Separate public-DNS security preflight lookups are excluded from reported latency, but still count against the overall monitor timeout. Application manual test responses include `timing.totalMs` (whole execution) and `timing.policyMs` (excluded security preflight) for diagnosis. Native Cloudflare mode reports target latency; strict gateway mode still includes the gateway round trip/transport overhead, and Docker/Node includes its actual pinned DNS lookup.
 
 ## Backups
 

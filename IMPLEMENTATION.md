@@ -81,6 +81,8 @@ Public endpoints project selected state, not decrypted configuration. [Badges](a
 
 Heartbeats advertise exact protocol capabilities at a minimum 30-second interval. Liveness expires after 90 seconds; polling is not a heartbeat. Assigned checks create credential-bound jobs with 45-second expiry. Poll at most once per five seconds; deliver at most five jobs with five in flight. A delivery claim is not replayed after a lost response. Return decrypted configuration only to the selected executor after checking ownership, assignment, capability, pause, lease and version. Strip UI tags and notification routing.
 
+Manual checks reuse the same agent protocol and capacity. Migration 0010 distinguishes manual jobs and stores only a sanitized result until job cleanup. A manual lease belongs to the job, not the monitor: a scheduled check can finish in either order. The result claim rechecks assignment, version, credential, capability and pause state, then updates only the job. Neither execution errors nor expiry mark the monitor stale. See [SQLite/API](tests/integration/agent-dispatch.test.ts) and [D1](tests/runtime/d1.test.ts) for concurrent scheduled and manual leases.
+
 Use poll server time plus monotonic elapsed time and subtract transport overhead from the available lease. Do not rerun a check because a result acknowledgement was lost. The server rejects stale, future, foreign or already consumed results. Sanitize diagnostics and derive TLS, WebSocket and ICMP outcomes from structured observations. This validates consistency, not proof that an agent actually contacted the target. An assigned executor is trusted with the target and its credentials. See the [wire and recovery guide](apps/docs/agents.md).
 
 ## Notification delivery

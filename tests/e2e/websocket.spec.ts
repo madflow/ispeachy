@@ -120,12 +120,12 @@ test("administrator configures bounded WebSocket message checks, accessible vali
     agentId: agent.id,
     config: { wsSend: "" },
   });
-  await page.getByRole("button", { name: "Test check", exact: true }).click();
-  await expect(
-    page.getByText("Manual agent checks are not supported yet; no fallback was executed", {
-      exact: true,
-    }),
-  ).toBeVisible();
+  const queued = page.waitForResponse(
+    (response) => response.url().endsWith("/test") && response.request().method() === "POST",
+  );
+  await page.getByRole("button", { name: "Test check", exact: true }).press("Enter");
+  expect((await queued).status()).toBe(202);
+  await expect(page.getByText("Running test check…", { exact: true })).toBeVisible();
   expect(
     await page.evaluate(() =>
       JSON.stringify({ local: { ...localStorage }, session: { ...sessionStorage } }),

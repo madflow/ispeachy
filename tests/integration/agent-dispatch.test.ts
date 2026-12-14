@@ -21,6 +21,8 @@ import {
   revokeAgent,
   assignMonitorAgent,
   pollAgentJobs,
+  manualAgentCheck,
+  queueManualAgentCheck,
   submitAgentResult,
   schedule,
 } from "../../packages/domain/src/index";
@@ -385,6 +387,34 @@ it("requires a compatible enrolled agent and rejects push assignment", async () 
   expect(await assignMonitorAgent(store, push.id, { agentId: agent.id })).toBe("unsupported");
 });
 
+it("isolates failed, invalidated and expired manual checks from scheduling", async () => {
+  const agent = await enrolledAgent();
+  const { id } = await addMonitor(store);
+  await assignMonitorAgent(store, id, { agentId: agent.id });
+  const monitor = (await store.db.select().from(monitors).get())!;
+  expect(await queueManualAgentCheck(store, monitor, start + 90000)).toBeNull();
+  for (let i = 0; i < 3; i++) await queueManualAgentCheck(store, monitor, start);
+  const [failed, expired, changed] = await poll(agent.credential);
+  const failure = {
+    ...result(failed),
+    result: { success: false, error: { code: "EXECUTION", message: "private" } },
+  };
+  expect(await submitAgentResult(store, key, agent.credential, failure, start + 2000)).toBe(
+    "accepted",
+  );
+  expect(await manualAgentCheck(store, id, failed.jobId, start + 2001)).toBeNull();
+  expect(await manualAgentCheck(store, id, expired.jobId, start + 45000)).toBeNull();
+  expect(
+    await submitAgentResult(store, key, agent.credential, result(expired), start + 45000),
+  ).toBe("conflict");
+  expect(await store.db.select().from(monitors).get()).toEqual(monitor);
+  await assignMonitorAgent(store, id, { agentId: null });
+  expect(await submitAgentResult(store, key, agent.credential, result(changed), start + 3000)).toBe(
+    "conflict",
+  );
+  expect(await manualAgentCheck(store, id, changed.jobId, start + 3000)).toBeNull();
+});
+
 it("protects API assignment/poll/result endpoints and blocks native manual fallback", async () => {
   const agent = await enrolledAgent(),
     monitor = await addMonitor(store);
@@ -410,14 +440,13 @@ it("protects API assignment/poll/result endpoints and blocks native manual fallb
       })
     ).status,
   ).toBe(200);
-  expect(
-    (
-      await api.request(origin + `/api/v1/monitors/${monitor.id}/test`, {
-        method: "POST",
-        headers: adminHeaders,
-      })
-    ).status,
-  ).toBe(409);
+  const path = origin + `/api/v1/monitors/${monitor.id}/test`;
+  const queued = await api.request(path, { method: "POST", headers: adminHeaders });
+  expect(queued.status).toBe(202);
+  const { jobId } = (await queued.json()) as { jobId: string };
+  const receipt = path + "/" + jobId;
+  expect((await api.request(receipt)).status).toBe(401);
+  expect((await api.request(receipt, { headers: adminHeaders })).status).toBe(202);
   expect(native).not.toHaveBeenCalled();
   expect(
     (await api.request(origin + "/api/agent/jobs/poll", { method: "POST", headers: { cookie } }))
@@ -436,11 +465,34 @@ it("protects API assignment/poll/result endpoints and blocks native manual fallb
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("no-store");
   const jobs = (await response.json()) as { items: Awaited<ReturnType<typeof poll>> };
-  expect(jobs.items).toHaveLength(1);
+  expect(jobs.items).toHaveLength(2);
+  const manual = jobs.items.find((j) => j.jobId === jobId)!;
+  const before = await store.db.select().from(monitors).get();
+  const submission = result(manual, false, Date.now());
+  expect(await submitAgentResult(store, key, agent.credential, submission)).toBe("accepted");
+  expect(await submitAgentResult(store, key, agent.credential, submission)).toBe("conflict");
+  const completed = await api.request(receipt, { headers: adminHeaders });
+  expect(completed.status).toBe(200);
+  expect(await completed.json()).toEqual({
+    ok: false,
+    message: "Agent check failed",
+    latency: 12,
+    observedAt: submission.result.observation.observedAt,
+  });
+  expect(await store.db.select().from(monitors).get()).toEqual(before);
+  expect(await store.db.select().from(checkBuckets).all()).toEqual([]);
+  expect(await store.db.select().from(incidents).all()).toEqual([]);
+  expect(await store.db.select().from(outbox).all()).toEqual([]);
   const res = await api.request(origin + "/api/agent/results", {
     method: "POST",
     headers: agentHeaders,
-    body: JSON.stringify(result(jobs.items[0], true, Date.now())),
+    body: JSON.stringify(
+      result(
+        jobs.items.find((j) => j.jobId !== jobId)!,
+        true,
+        Date.now(),
+      ),
+    ),
   });
   expect(res.status).toBe(200);
   expect(
