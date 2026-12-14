@@ -51,6 +51,8 @@ Replace `:id` with the actual resource UUID. For scripts and AI assistants, trea
 
 ## Create and verify a monitor
 
+Monitor creation and replacement accept optional [incident settings](monitors.md#incident-thresholds-and-retries): `failureThreshold` (1–10, default 2), `recoveryThreshold` (1–10, default 1) and `retryInterval` (60 through `interval`, in seconds). Use whole numbers. Omit `retryInterval` to use the normal interval.
+
 The following Bash example uses an authenticated cookie jar. Set `ORIGIN` and `COOKIE_JAR` first. Replace the sample URL with a public endpoint you control. Generate one UUID per intended creation and keep it for retries.
 
 ```bash

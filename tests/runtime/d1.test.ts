@@ -187,9 +187,8 @@ it("atomically commits leased agent results and rolls back all side effects on D
     .insert(channels)
     .values({ id: channelId, name: "Agent channel", type: "webhook", config: "cipher" })
     .run();
-  const monitor = await addMonitor(store, { channelIds: [channelId] });
+  const monitor = await addMonitor(store, { channelIds: [channelId], failureThreshold: 1 });
   await assignMonitorAgent(store, monitor.id, { agentId: enrolled.id });
-  await store.db.update(monitors).set({ failures: 1 }).where(eq(monitors.id, monitor.id)).run();
   await schedule(
     store,
     key,

@@ -119,6 +119,7 @@ export const monitors = sqliteTable("monitors", {
   interval: integer("interval").notNull().default(60),
   status: text("status").notNull().default("pending"),
   failures: integer("failures").notNull().default(0),
+  recoverySuccesses: integer("recovery_successes").notNull().default(0),
   latency: real("latency"),
   message: text("message").notNull().default("Awaiting first check"),
   lastChecked: integer("last_checked"),

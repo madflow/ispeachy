@@ -32,7 +32,6 @@ Run **20 enabled HTTP monitors at 60-second intervals for 72 hours** on a fresh 
 
 ## P1 — Everyday monitoring and administration
 
-- [ ] Make failure/recovery thresholds and retry behavior configurable; preserve existing defaults on upgrade and distinguish retries from scheduled intervals.
 - [ ] Add manual agent checks without local fallback or side effects on scheduled history.
 - [ ] Add API pagination and bulk configuration editing. Make selection across pages explicit and preserve hidden monitors.
 - [ ] Add versioned configuration export/import with secret handling, validation and a preview. Keep this separate from full database recovery.

@@ -71,6 +71,9 @@ export const monitorInput = z
     invert: z.boolean().default(false),
     statusMin: z.number().int().min(100).max(599).default(200),
     statusMax: z.number().int().min(100).max(599).default(299),
+    failureThreshold: z.number().int().min(1).max(10).default(2),
+    recoveryThreshold: z.number().int().min(1).max(10).default(1),
+    retryInterval: z.number().int().min(60).max(86400).optional(),
     interval: z.number().int().min(60).max(86400).default(60),
     timeout: z.number().int().min(1).max(10).default(5),
     grace: z.number().int().min(0).max(3600).default(30),
@@ -78,6 +81,12 @@ export const monitorInput = z
     channelIds: z.array(z.string().uuid()).max(10).default([]),
   })
   .superRefine((v, c) => {
+    if (v.retryInterval !== undefined && v.retryInterval > v.interval)
+      c.addIssue({
+        code: "custom",
+        path: ["retryInterval"],
+        message: "Retry interval cannot exceed the check interval",
+      });
     if (v.type === "icmp") {
       if (!v.host)
         c.addIssue({

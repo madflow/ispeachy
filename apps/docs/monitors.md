@@ -26,6 +26,14 @@ Replace the example URL. A keyword is a text match: even `not ready` contains `r
 
 Intervals are 60–86,400 seconds. Timeouts are 1–10 seconds and include destination screening. If a browser loads the site but the monitor fails, check the response from the executor's network, including redirects and any authentication requirements. [Reported latency](operations.md#response-time-measurements) can be shorter than the total timeout.
 
+## Incident thresholds and retries
+
+For any monitor, set **Failures before DOWN** and **Successes before recovery** to 1–10 consecutive results. Defaults are 2 and 1, including after upgrade. A success clears the failure count. The recovery threshold applies only to an open incident, not the first healthy check. A failure during recovery resets recovery progress.
+
+**Retry interval (seconds)** controls the wait after a failure that has not yet triggered DOWN. Leave it blank for the normal interval, or enter 60 seconds up to the normal interval. Each retry is a separate scheduled observation on the same executor, not another attempt within a check. Scheduling runs on minute ticks and can be delayed by capacity. Shorter waits increase probe traffic. Push checks re-evaluate the latest heartbeat without changing its expiry.
+
+For example, with a 300-second interval, a 60-second retry interval and thresholds of 3 and 2, failures at 12:00, 12:01 and 12:02 open an incident at 12:02. Successful checks at 12:07 and 12:12 close it at 12:12. History records each outcome even before a threshold is reached. Manual tests, maintenance and stale coverage do not advance either count.
+
 ## Push heartbeats
 
 1. Choose **Push heartbeat** and set the interval to the expected reporting period. Allow extra time for scheduling delays with the grace period (0–3,600 seconds, default 30).

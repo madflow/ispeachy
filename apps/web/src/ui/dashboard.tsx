@@ -1042,6 +1042,9 @@ function MonitorForm({
           method: form.get("method") ?? "GET",
           keyword: form.get("keyword") ?? "",
           interval: Number(form.get("interval")),
+          failureThreshold: Number(form.get("failureThreshold")),
+          recoveryThreshold: Number(form.get("recoveryThreshold")),
+          retryInterval: form.get("retryInterval") ? Number(form.get("retryInterval")) : undefined,
           timeout: Number(form.get("timeout") ?? 5),
           tags: String(form.get("tags") ?? "")
             .split(",")
@@ -1644,7 +1647,36 @@ function MonitorForm({
           max={10}
           defaultValue={config?.timeout ?? 5}
         />
+        <Field
+          label={t("Failures before DOWN")}
+          name="failureThreshold"
+          type="number"
+          min={1}
+          max={10}
+          required
+          defaultValue={config?.failureThreshold ?? 2}
+        />
+        <Field
+          label={t("Successes before recovery")}
+          name="recoveryThreshold"
+          type="number"
+          min={1}
+          max={10}
+          required
+          defaultValue={config?.recoveryThreshold ?? 1}
+        />
       </div>
+      <Field
+        label={t("Retry interval (seconds)")}
+        name="retryInterval"
+        type="number"
+        min={60}
+        max={86400}
+        defaultValue={config?.retryInterval}
+      />
+      <p className="text-sm text-muted-foreground">
+        {t("Only while confirming a failure. Leave blank for the normal interval.")}
+      </p>
       <Field
         label={t("Tags (comma-separated)")}
         name="tags"

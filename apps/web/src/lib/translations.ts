@@ -322,6 +322,13 @@ export const german = {
   "Headers (JSON)": "Header (JSON)",
   "Request body": "Anfrageinhalt",
   "Invert assertion": "Bedingung umkehren",
+  "Failures before DOWN": "Fehlschläge bis AUSFALL",
+  "Successes before recovery": "Erfolge bis zur Wiederherstellung",
+  "Retry interval (seconds)": "Wiederholungsintervall (Sekunden)",
+  "Only while confirming a failure. Leave blank for the normal interval.":
+    "Nur zur Bestätigung eines Fehlers. Für das normale Intervall leer lassen.",
+  "Retry interval cannot exceed the check interval":
+    "Das Wiederholungsintervall darf das Prüfintervall nicht überschreiten",
   "Interval (seconds)": "Intervall (Sekunden)",
   "Timeout (seconds)": "Zeitlimit (Sekunden)",
   "Tags (comma-separated)": "Tags (kommagetrennt)",

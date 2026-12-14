@@ -6,9 +6,9 @@ Choose **ICMP ping (agent)**, enter a public **Host** (hostname or IP, not URL o
 
 ## Measurement and failures
 
-Each check sends **one** ICMP echo request to one screened numeric address; there are no retries, shell commands, user-supplied flags, packet payloads or arbitrary executable paths. All DNS answers must be public; mixed private/public answers, metadata, scoped IPv6, private/reserved literals and alternate private address spellings are rejected before execution. The pinned numeric argument prevents a second DNS lookup by ping.
+Each check sends **one** ICMP echo request to one screened numeric address; there are no retries within a check, shell commands, user-supplied flags, packet payloads or arbitrary executable paths. All DNS answers must be public; mixed private/public answers, metadata, scoped IPv6, private/reserved literals and alternate private address spellings are rejected before execution. The pinned numeric argument prevents a second DNS lookup by ping.
 
-A reply is UP; no reply is a failed target observation. The shared debounce (two consecutive failures), incident, recovery, notification and maintenance rules apply. A firewall may block ICMP while HTTP works: ping reachability is **not** application health.
+A reply is a successful observation; no reply is a failed target observation. The shared thresholds (two consecutive failures by default), incident, recovery, notification and maintenance rules apply. A firewall may block ICMP while HTTP works: ping reachability is **not** application health.
 
 Latency is the single packet's **round-trip time in milliseconds**, not DNS/preflight time, process startup or HTTP latency. No-reply latency is null. The 1–10-second monitor timeout includes DNS and process work; the packet wait leaves a short cleanup margin. Process count is capped at five and combined stdout/stderr at 4 KiB; cancellation/deadlines kill and reap the child.
 

@@ -76,7 +76,7 @@ Responses are checked regardless of Content-Type (including custom `+json` media
 - Response consumption and decoded JSON text are bounded to **64 KiB**. The Node/gateway transports retain their existing overall buffering limits in addition to this smaller assertion limit.
 - Document nesting is checked **before** parsing and capped at **32 containers**. Iterative post-parse traversal caps the complete document at **4,096 values**, including containers and the root. Fields outside the selected paths count too.
 - Transport/caller cancellation, response size/depth/value-budget violations, DNS/policy/gateway failures and known local resource errors are **execution failures/stale coverage**, not evidence of a failed JSON target. They do not create a DOWN observation or alert.
-- Within those limits, malformed JSON, missing required paths and comparison/status/keyword mismatches are failed target observations. Two failures trigger DOWN; one success recovers, using the shared maintenance/notification pipeline.
+- Within those limits, malformed JSON, missing required paths and comparison/status/keyword mismatches are failed target observations. By default, two failures trigger DOWN; one success recovers, using the shared maintenance/notification pipeline.
 
 Node HTTP/JSON execution treats OS resolver failures and known local socket resource errors as infrastructure failures. Actual refused/timed-out target requests remain failed observations. Native Cloudflare retains its documented administrator-trusted/public-DNS-screened egress tradeoff, not connection-level DNS pinning; Node/strict gateway transports retain address pinning.
 

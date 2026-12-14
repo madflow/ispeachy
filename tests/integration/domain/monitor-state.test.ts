@@ -17,7 +17,8 @@ import {
   publicSummary,
   seal,
 } from "../../../packages/domain/src/index";
-import { fixture } from "../../../tests/support/database";
+import { fixture, readMigrations } from "../../../tests/support/database";
+import { nodeStore } from "../../../packages/db/src/node";
 import { addMonitor } from "../../../tests/support/monitors";
 import { key } from "../../../tests/support/constants";
 const stores: ReturnType<typeof fixture>[] = [];
@@ -28,6 +29,77 @@ const setup = () => {
 };
 afterEach(() => stores.splice(0).forEach((s) => s.sqlite.close()));
 describe("monitor state", () => {
+  it("preserves an existing failure streak and legacy encrypted settings on upgrade", async () => {
+    const s = nodeStore(":memory:");
+    stores.push(s);
+    const migrations = readMigrations();
+    for (const migration of migrations.slice(0, 9))
+      s.sqlite.exec(migration.replaceAll("--> statement-breakpoint", ""));
+    const config = await seal(
+      { name: "Legacy", type: "http", url: "https://example.com", interval: 300, channelIds: [] },
+      key,
+    );
+    s.sqlite
+      .prepare(
+        "INSERT INTO monitors(id,name,type,config,tags,interval,failures,created_at) VALUES('legacy','Legacy','http',?,'[]',300,1,0)",
+      )
+      .run(config);
+    for (const migration of migrations.slice(9))
+      s.sqlite.exec(migration.replaceAll("--> statement-breakpoint", ""));
+    const slot = Math.floor(Date.now() / 60000) * 60000;
+    await schedule(
+      s,
+      key,
+      async () => ({ ok: false, latency: 1, message: "Failure", observedAt: Date.now() }),
+      slot,
+    );
+    expect(await s.db.select().from(monitors).get()).toMatchObject({
+      config,
+      status: "down",
+      recoverySuccesses: 0,
+      nextCheck: slot + 300000,
+    });
+    await schedule(
+      s,
+      key,
+      async () => ({ ok: true, latency: 1, message: "OK", observedAt: Date.now() }),
+      slot + 300000,
+    );
+    expect(await s.db.select().from(monitors).get()).toMatchObject({ status: "up", failures: 0 });
+  });
+  it("schedules separate confirmation checks and requires consecutive recovery successes", async () => {
+    const s = setup();
+    await addMonitor(s, {
+      interval: 300,
+      retryInterval: 60,
+      failureThreshold: 3,
+      recoveryThreshold: 2,
+    });
+    const start = Math.floor(Date.now() / 3600000) * 3600000;
+    const run = async (minute: number, ok: boolean) => {
+      await schedule(
+        s,
+        key,
+        async () => ({ ok, latency: 1, message: "Result", observedAt: Date.now() }),
+        start + minute * 60000,
+      );
+      return s.db.select().from(monitors).get();
+    };
+    const first = await run(0, false);
+    expect(first).toMatchObject({ status: "pending", nextCheck: start + 60000 });
+    expect(await run(1, false)).toMatchObject({ status: "pending", failures: 2 });
+    expect(await run(2, false)).toMatchObject({ status: "down", nextCheck: start + 7 * 60000 });
+    expect((await history(s, first!.id)).samples.map((v) => v.d)).toEqual([60, 60, 300]);
+    expect(await run(3, true)).toMatchObject({ status: "down", recoverySuccesses: 0 });
+    expect(await run(7, true)).toMatchObject({ status: "down", recoverySuccesses: 1 });
+    expect(await run(12, false)).toMatchObject({ status: "down", recoverySuccesses: 0 });
+    expect(await run(17, true)).toMatchObject({ status: "down" });
+    expect(await s.db.select().from(incidents).all()).toMatchObject([{ resolvedAt: null }]);
+    expect(await run(22, true)).toMatchObject({ status: "up", recoverySuccesses: 0 });
+    expect(await s.db.select().from(incidents).all()).toMatchObject([
+      { resolvedAt: start + 22 * 60000 },
+    ]);
+  });
   it("commits a check once and rejects out-of-order leases", async () => {
     const s = setup(),
       m = await addMonitor(s);

@@ -76,6 +76,9 @@ test("German login, navigation, accessible validation and cross-tab switching pr
   await page.getByRole("button", { name: "Monitor hinzufügen", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expectNoPreferences(dialog);
+  await expect(dialog.getByLabel("Fehlschläge bis AUSFALL")).toHaveValue("2");
+  await expect(dialog.getByLabel("Erfolge bis zur Wiederherstellung")).toHaveValue("1");
+  await expect(dialog.getByLabel("Wiederholungsintervall (Sekunden)")).toHaveValue("");
   await page.getByLabel("Name", { exact: true }).fill("Settings");
   await page.getByLabel("URL", { exact: true }).fill("https://example.com/localization");
   await page.getByRole("button", { name: "Erweiterte HTTP-Einstellungen", exact: true }).click();

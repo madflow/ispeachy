@@ -28,6 +28,9 @@ const fields = new Set([
   "statusMin",
   "statusMax",
   "interval",
+  "failureThreshold",
+  "recoveryThreshold",
+  "retryInterval",
   "timeout",
   "grace",
   "tags",
@@ -59,6 +62,7 @@ const fields = new Set([
 // Only static, reviewed schema messages may leave the API. Zod's default record/enum
 // diagnostics can contain submitted property names, and custom messages may contain values.
 const custom = new Set([
+  "Retry interval cannot exceed the check interval",
   "Enter a hostname or IP address without a URL, port or credentials",
   "Enter an ASCII DNS name (or punycode), not an IP, URL, port or credentials",
   "Use a JSON Pointer such as /status or /items/0/healthy (empty selects the root)",

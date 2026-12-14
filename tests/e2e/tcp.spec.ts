@@ -51,6 +51,11 @@ test("administrator creates, edits and assigns a TCP monitor with protocol-aware
   await page.getByRole("option", { name: "TCP connection", exact: true }).click();
   await expect(page.getByLabel("URL", { exact: true })).not.toBeVisible();
   await page.getByLabel("Host", { exact: true }).fill("service.example.com");
+  await page.getByLabel("Failures before DOWN").fill("3");
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Successes before recovery")).toBeFocused();
+  await page.getByLabel("Successes before recovery").fill("2");
+  await page.getByLabel("Retry interval (seconds)").fill("60");
   await page.getByLabel("Port", { exact: true }).fill("0");
   await page.getByRole("button", { name: "Save monitor", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -64,6 +69,9 @@ test("administrator creates, edits and assigns a TCP monitor with protocol-aware
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(page.getByLabel("Host", { exact: true })).toHaveValue("service.example.com");
   await expect(page.getByLabel("Port", { exact: true })).toHaveValue("443");
+  await expect(page.getByLabel("Failures before DOWN")).toHaveValue("3");
+  await expect(page.getByLabel("Successes before recovery")).toHaveValue("2");
+  await expect(page.getByLabel("Retry interval (seconds)")).toHaveValue("60");
   await page.getByLabel("Port", { exact: true }).fill("8443");
   await page.getByRole("combobox", { name: "Executor", exact: true }).click();
   await expect(page.getByRole("option", { name: /Browser HTTP-only agent/ })).not.toBeVisible();

@@ -27,7 +27,7 @@ Use an [outbound agent](agents.md) to check from another location or when your a
 
 ## Respond to problems
 
-Two failed scheduled observations mark a monitor **DOWN**. One success restores **UP**. **Stale** means Ispeachy lacks a recent result, not that the service failed. Check the executor, DNS and network policy before investigating a target outage.
+By [default](monitors.md#incident-thresholds-and-retries), two failed scheduled observations mark a monitor **DOWN**. One success restores **UP**. **Stale** means Ispeachy lacks a recent result, not that the service failed. Check the executor, DNS and network policy before investigating a target outage.
 
 - In **Notifications**, create and [test a channel](operations.md#notification-configuration-and-troubleshooting), then select it when editing your monitor.
 - [Schedule maintenance](maintenance.md) for planned outages. Use [alert dependencies](dependencies.md) to defer related alerts and [tags](organization.md) to manage groups.

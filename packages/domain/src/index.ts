@@ -38,19 +38,32 @@ export {
 } from "./agents";
 export type Monitor = typeof monitors.$inferSelect;
 export type Executor = (job: ProbeJob) => Promise<Observation>;
-export function transition(status: string, failures: number, ok: boolean) {
-  const next = ok ? 0 : failures + 1;
+export function transition(
+  status: string,
+  failures: number,
+  ok: boolean,
+  recoverySuccesses = 0,
+  {
+    failureThreshold = 2,
+    recoveryThreshold = 1,
+  }: Partial<Pick<MonitorInput, "failureThreshold" | "recoveryThreshold">> = {},
+) {
+  if (ok) {
+    const recovering = status === "down" && recoverySuccesses + 1 < recoveryThreshold;
+    return {
+      status: recovering ? "down" : "up",
+      failures: 0,
+      recoverySuccesses: recovering ? recoverySuccesses + 1 : 0,
+    };
+  }
   return {
-    failures: next,
-    status: (ok
-      ? "up"
-      : next >= 2
-        ? "down"
-        : status === "down"
-          ? "down"
-          : status === "up"
-            ? "up"
-            : "pending") as Status,
+    failures: failures + 1,
+    recoverySuccesses: 0,
+    status: (status === "down" || failures + 1 >= failureThreshold
+      ? "down"
+      : status === "up"
+        ? "up"
+        : "pending") as Status,
   };
 }
 export async function maintenanceFor(store: Store, id: string, now: number) {
@@ -107,24 +120,35 @@ export async function commitObservation(
     .get();
   if (!current || (current.lastChecked !== null && current.lastChecked >= slot)) return false;
   const maintenanceActive = await maintenanceFor(store, monitor.id, slot);
-  const next = maintenanceActive
-    ? { status: current.status, failures: current.failures }
-    : transition(current.status, current.failures, obs.ok);
   const open = await store.db
     .select()
     .from(incidents)
     .where(and(eq(incidents.monitorId, monitor.id), isNull(incidents.resolvedAt)))
     .limit(1)
     .get();
+  const config = await unseal<MonitorInput>(monitor.config, key);
+  // Missing coverage can mark an open incident stale, but cannot resolve it.
+  const next = maintenanceActive
+    ? current
+    : transition(
+        open ? "down" : current.status,
+        current.failures,
+        obs.ok,
+        current.recoverySuccesses,
+        config,
+      );
+  const delay =
+    !maintenanceActive && !obs.ok && next.status !== "down"
+      ? (config.retryInterval ?? current.interval)
+      : current.interval;
   const event =
     !maintenanceActive &&
     (next.status === "down" && !open ? "down" : next.status === "up" && open ? "recovery" : null);
-  const config = await unseal<MonitorInput>(monitor.config, key);
   const hour = Math.floor(slot / 3600000) * 3600000;
   const sample = JSON.stringify({
     s: maintenanceActive ? "maintenance" : obs.ok ? "up" : "down",
     ms: obs.latency,
-    d: Math.min(monitor.interval, 3600 - (slot - hour) / 1000),
+    d: Math.min(delay, 3600 - (slot - hour) / 1000),
   });
   // Keep the lease guard valid until the final statement, so all side effects share the same guard.
   const monitorGuard = sql`EXISTS(SELECT 1 FROM monitors WHERE id=${monitor.id} AND lease=${lease} AND version=${monitor.version} AND paused=0 AND (last_checked IS NULL OR last_checked<${slot}))`;
@@ -166,7 +190,7 @@ export async function commitObservation(
       sql`UPDATE outbox SET status='cancelled' WHERE monitor_id=${monitor.id} AND kind='down' AND status='pending' AND ${guard}`,
     );
   queries.push(
-    sql`UPDATE monitors SET status=${next.status},failures=${next.failures},latency=${obs.latency},message=${obs.message},last_checked=${slot},lease=NULL,lease_until=0 WHERE id=${monitor.id} AND ${guard}`,
+    sql`UPDATE monitors SET status=${next.status},failures=${next.failures},recovery_successes=${next.recoverySuccesses},next_check=${slot + delay * 1000},latency=${obs.latency},message=${obs.message},last_checked=${slot},lease=NULL,lease_until=0 WHERE id=${monitor.id} AND ${guard}`,
   );
   await store.atomic(queries);
   if (agent)

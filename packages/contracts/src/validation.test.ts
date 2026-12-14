@@ -9,6 +9,19 @@ import {
   validationIssues,
 } from "./index";
 
+it("bounds incident thresholds and confirmation intervals", () => {
+  const input = { name: "Test", url: "https://example.com" };
+  expect(monitorInput.parse(input)).toMatchObject({ failureThreshold: 2, recoveryThreshold: 1 });
+  for (const invalid of [
+    { failureThreshold: 0 },
+    { recoveryThreshold: 11 },
+    { failureThreshold: 1.5 },
+    { retryInterval: 59 },
+    { retryInterval: 120 },
+  ])
+    expect(monitorInput.safeParse({ ...input, ...invalid }).success).toBe(false);
+});
+
 function details(schema: z.ZodType, input: unknown) {
   const result = schema.safeParse(input);
   if (result.success) throw new Error("Expected invalid input");
