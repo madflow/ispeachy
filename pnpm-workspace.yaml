@@ -60,7 +60,7 @@ catalog:
   cn: 0.5.2
   drizzle-kit: 0.31.11
   drizzle-orm: 0.45.4
-  hono: 4.13.26
+  hono: 4.13.28
   ipaddr.js: 2.5.0
   knip: 6.43.0
   lucide-react: 1.61.0
