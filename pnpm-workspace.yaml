@@ -42,7 +42,7 @@ catalog:
   "@cloudflare/vite-plugin": 1.65.0
   "@cloudflare/workers-types": 5.20261025.1
   "@fontsource-variable/figtree": 5.3.1
-  "@hono/node-server": 2.1.11
+  "@hono/node-server": 2.1.13
   "@playwright/test": 1.64.1
   "@tailwindcss/vite": 4.3.3
   "@tanstack/react-query": 5.104.5
