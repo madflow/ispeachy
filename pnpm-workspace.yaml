@@ -22,7 +22,7 @@ overrides:
   "miniflare>undici@>=7.28.0 <7.30.5": 7.30.5
   # VitePress 1.6.4 still pins Vite 5; its Vue plugin supports Vite 6.
   vitepress@1.6.4>vite: 6.4.6
-  "ws@>=8.21.0 <8.23.2": 8.23.2
+  "ws@>=8.21.0 <8.23.2": 8.23.4
 peerDependencyRules:
   allowedVersions:
     # VitePress uses local search; its Algolia DocSearch integration is inactive.
