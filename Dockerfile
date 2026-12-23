@@ -1,5 +1,5 @@
 # Debian 13 (Trixie), Node Current; pinned multi-platform image.
-FROM node:26.12.1-trixie-slim@sha256:94816674c62774da0d099a947bf4613b9e1972a2733abd0d0cd80e795f8411d0 AS base
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS base
 WORKDIR /app
 # Inherited by dependency, build, development and runtime stages.
 ENV DO_NOT_TRACK=1 WRANGLER_SEND_ERROR_REPORTS=false
