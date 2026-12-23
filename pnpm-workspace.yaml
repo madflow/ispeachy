@@ -39,7 +39,7 @@ permissions:
     skills: true
 catalog:
   "@base-ui/react": 1.9.0
-  "@cloudflare/vite-plugin": 1.65.0
+  "@cloudflare/vite-plugin": 2.2.2
   "@cloudflare/workers-types": 5.20261025.1
   "@fontsource-variable/figtree": 5.3.1
   "@hono/node-server": 2.1.13
@@ -56,6 +56,7 @@ catalog:
   "@vitejs/plugin-react": 6.1.2
   better-auth: 1.7.31
   better-sqlite3: 13.0.3
+  cf: 1.3.0
   class-variance-authority: 0.7.1
   cn: 0.5.2
   drizzle-kit: 0.31.11

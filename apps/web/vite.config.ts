@@ -41,7 +41,15 @@ export default defineConfig(({ command }) => {
       ],
     },
     plugins: [
-      ...(target === "cloudflare" ? [cloudflare({ viteEnvironment: { name: "ssr" } })] : []),
+      ...(target === "cloudflare"
+        ? [
+            cloudflare({
+              viteEnvironment: { name: "ssr" },
+              types: { generate: false },
+              remoteBindings: false,
+            }),
+          ]
+        : []),
       tanstackStart(),
       react(),
       tailwind(),

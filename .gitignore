@@ -8,6 +8,7 @@ node_modules/
 !.env.docker.prod.example
 .dev.vars
 .wrangler/
+.cloudflare/
 dist/
 .output/
 .tanstack/

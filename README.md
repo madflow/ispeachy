@@ -44,7 +44,7 @@ make cf-login
 make cf-dry-run
 ```
 
-If you have access to several accounts, set `CLOUDFLARE_ACCOUNT_ID` before the dry run. The dry run reads account metadata and checks both Worker packages without changing cloud resources. Confirm the account and database, then publish:
+`make cf-login` signs in to both Wrangler and `cf`. If you use an account API token for both CLIs, skip this step. If you have access to several accounts, set `CLOUDFLARE_ACCOUNT_ID` before the dry run. The dry run reads account metadata and checks both Worker packages without changing cloud resources. Confirm the account and database, then publish:
 
 ```sh
 make cf-deploy

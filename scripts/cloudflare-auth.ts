@@ -1,7 +1,7 @@
 type Runner = (args: string[], env: NodeJS.ProcessEnv, quiet?: boolean) => Promise<string>;
 
 // Use Wrangler's public CLI, not its private credential files. OAuth tokens stay
-// in memory for read-only discovery; child deployments keep using Wrangler OAuth.
+// in memory for read-only discovery. Deployment CLIs use their own login or the supplied API token.
 export async function cloudflareAuthentication(env: NodeJS.ProcessEnv, run: Runner) {
   const args = ["--filter", "@ispeachy/web", "exec", "wrangler"];
   let accountId = env.CLOUDFLARE_ACCOUNT_ID;

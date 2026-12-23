@@ -152,8 +152,9 @@ docker-prod-down: ## Stop the production stack without deleting volumes.
 
 ##@ Cloudflare
 
-cf-login: ## Sign in to Cloudflare with the workspace Wrangler CLI.
+cf-login: ## Sign in to Cloudflare with Wrangler and cf.
 	pnpm --filter @ispeachy/web exec wrangler login
+	pnpm --filter @ispeachy/web exec cf auth login
 
 cf-dry-run: ## Check the deployment without changing cloud resources.
 	pnpm deploy:cf --dry-run
