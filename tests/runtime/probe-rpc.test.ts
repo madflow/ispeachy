@@ -1,33 +1,29 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Miniflare, Response as WorkerResponse, WebSocketPair } from "miniflare";
+import {
+  convertV4MiniflareOptions,
+  Miniflare,
+  Response as WorkerResponse,
+  WebSocketPair,
+} from "miniflare";
 import { probeResultSchema } from "../../packages/contracts/src/index";
 
 let mf: Miniflare;
-let directory: string;
 const destinations: string[] = [];
 beforeAll(async () => {
-  directory = mkdtempSync(join(tmpdir(), "ispeachy-probe-rpc-"));
-  // Bundle the actual entrypoint, not a hand-written substitute for the probe.
-  execFileSync(
-    "pnpm",
-    [
-      "--filter",
-      "@ispeachy/probe",
-      "exec",
-      "wrangler",
-      "deploy",
-      "--dry-run",
-      "--outdir",
-      directory,
-    ],
-    { stdio: "pipe" },
-  );
-  const script = readFileSync(join(directory, "index.js"), "utf8");
-  mf = new Miniflare({
+  execFileSync("pnpm", ["--filter", "@ispeachy/probe", "build"], { stdio: "pipe" });
+  const directory = "apps/probe/.cloudflare/output/v1/workers/default";
+  const config = JSON.parse(readFileSync(join(directory, "worker.config.json"), "utf8"));
+  expect(config).toMatchObject({
+    name: "ispeachy-probe",
+    workersDev: false,
+    previewUrls: false,
+    env: { EGRESS_MODE: { value: "native" } },
+  });
+  const script = readFileSync(join(directory, "bundle", config.manifest.mainModule), "utf8");
+  const options = convertV4MiniflareOptions({
     workers: [
       {
         name: "caller",
@@ -81,10 +77,10 @@ beforeAll(async () => {
       })),
     ],
   });
+  mf = new Miniflare(options);
 }, 30000);
 afterAll(async () => {
   await mf?.dispose();
-  if (directory) rmSync(directory, { recursive: true, force: true });
 });
 async function execute(
   url: string,

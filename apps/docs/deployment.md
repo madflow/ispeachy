@@ -58,7 +58,7 @@ Use a protected Node production environment file with the actual HTTPS BETTER_AU
 
 ## Cloudflare — exactly two Workers
 
-The pinned `cf` CLI deploys the application from the Cloudflare Vite build. Wrangler handles D1 migrations, administrator bootstrap, and probe deployment. The application uses `cloudflare.config.ts`; the probe uses `wrangler.jsonc`. There is no separate infrastructure state backend.
+The pinned `cf` CLI builds the probe through Wrangler and deploys both Workers from prebuilt output. The application uses the Cloudflare Vite plugin. Each Worker has its own `cloudflare.config.ts`. `cf` manages D1 databases, migrations and administrator bootstrap. There is no separate infrastructure state backend.
 
 ### Fresh checkout
 
@@ -66,21 +66,17 @@ Use Node **26.12.1** and pnpm **12.15.0** and a Cloudflare account with its work
 
 ```sh
 pnpm install --frozen-lockfile
-cp .env.cloudflare.example .env.cloudflare
-chmod 600 .env.cloudflare
-# Set ADMIN_EMAIL, ADMIN_PASSWORD (12–128 characters),
-# BETTER_AUTH_SECRET and ENCRYPTION_KEY.
-# Sign in once for local deployment (skip if already logged in):
+pnpm setup:cf
 pnpm --filter @ispeachy/web exec wrangler login
-pnpm --filter @ispeachy/web exec cf auth login
-# For CI instead, set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.
-# Generate independent keys, for example:
-openssl rand -base64 32
 pnpm deploy:cf --dry-run
 pnpm deploy:cf
 ```
 
-For OAuth, sign in to both Wrangler and `cf`. They do not share logins. The deployer selects the sole account accessible to Wrangler. If Wrangler can access multiple accounts, set `CLOUDFLARE_ACCOUNT_ID` explicitly and use the same account with `cf`.
+Run `pnpm setup:cf` **only for a new installation**. It prompts for the administrator email and a hidden password (12–128 characters), generates two independent keys, and creates `.env.cloudflare` with owner-only permissions. It never overwrites a file or contacts Cloudflare. Back up the file securely. For an existing database, restore the original keys instead of generating new ones.
+
+For manual setup or CI, skip the prompt. Supply `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `BETTER_AUTH_SECRET` and `ENCRYPTION_KEY` through the environment or a private copy of `.env.cloudflare.example` named `.env.cloudflare` (`chmod 600 .env.cloudflare`). For a new installation, run `openssl rand -base64 32` separately for each key. Shell variables override file values.
+
+For OAuth, sign in once with Wrangler (`make cf-login`). The deployer passes the current access token to `cf` for that run. A separate `cf auth login` is neither needed nor sufficient. If the token can access multiple accounts, set `CLOUDFLARE_ACCOUNT_ID` explicitly.
 
 For CI, set CLOUDFLARE_ACCOUNT_ID and an account-scoped CLOUDFLARE_API_TOKEN with **Workers Scripts Edit** and **D1 Edit**, including the account workers.dev metadata read needed for origin discovery. Explicit API tokens take precedence over OAuth. Keep tokens out of chat and CLI arguments. See [Wrangler authentication](https://developers.cloudflare.com/workers/wrangler/commands/general/#auth).
 
@@ -88,12 +84,12 @@ The command:
 
 1. Looks up D1 by exact name in the selected account.
 2. Builds the application, probe, and documentation. For a new installation, the first build must pass before the deployer creates D1 and rebuilds with the assigned database ID.
-3. Applies D1 migrations and bootstraps the administrator with Wrangler. It keeps existing passwords and migration history.
-4. Deploys the probe with Wrangler and the prebuilt application with `cf`. Both CLIs read secrets from private temporary files. `ADMIN_PASSWORD` is never uploaded as a binding.
+3. Applies migrations by database ID with `cf`, then bootstraps the administrator with a single `cf d1 raw` batch. It keeps existing passwords and migration history.
+4. Deploys the private probe first, then the application with `cf deploy --prebuilt`. Each Worker receives a separate private secrets file. `ADMIN_PASSWORD` is never uploaded as a binding.
 
 The Cloudflare deployer does not read credentials from `.env`. Shell values override `.env.cloudflare`; select another file with `--env-file path`. Source configs are not rewritten. Use the root deployer rather than publishing the source application's placeholder D1 ID directly.
 
-`--dry-run` builds, reads cloud metadata and validates packaging with `cf deploy --dry-run` for the application and `wrangler deploy --dry-run` for the probe; it never creates D1, runs SQL/bootstrap or publishes. When D1 is absent, packaging uses the build placeholder. This is not a remote infrastructure diff and does not prove runtime behavior. The deployer does not run tests, enable paid plans, or provision a gateway.
+`--dry-run` builds, reads cloud metadata and validates packaging with `cf deploy --prebuilt --dry-run` for both Workers; it never creates D1, runs SQL/bootstrap or publishes. When D1 is absent, packaging uses the build placeholder. This is not a remote infrastructure diff and does not prove runtime behavior. The deployer does not run tests, enable paid plans, or provision a gateway.
 
 ### Existing installations
 
@@ -115,7 +111,7 @@ Failures can leave partial progress: successful migrations or probe releases are
 
 For a custom domain, BETTER_AUTH_URL must already route to the application; setting it does not provision DNS/routes. Native egress is the default. Gateway mode sets its URL/token on both Workers. Switching to native mode removes the URL and stops use of the token. If you need to revoke the token, remove it from both Workers and rotate it at the gateway.
 
-See [cf deploy](https://developers.cloudflare.com/cf/projects/#deploy-a-prebuilt-build), [Wrangler deploy](https://developers.cloudflare.com/workers/wrangler/commands/workers/#deploy) and [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/).
+See [cf deploy](https://developers.cloudflare.com/cf/projects/#deploy-a-prebuilt-build) and [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/).
 
 The application Worker contains dashboard, public status pages, API/auth, and three Cron handlers. The probe Worker exposes execution only through an internal service binding; its fetch handler returns 404 rather than providing a public execution API. Static assets and D1 are the only additional required products. No Pages, KV, R2, Queues, Durable Objects, email service, or hosted database is required by the topology. Hostname checks and provider delivery use native Workers fetch by default, with public-DNS screening but no connection-level DNS pinning. This profile is for the sole administrator's trusted public destinations. See [the accepted security tradeoff](operations.md#cloudflare-native-egress-accepted-security-tradeoff). No external Node host is required unless strict gateway mode is selected.
 

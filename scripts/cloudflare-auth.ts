@@ -1,46 +1,52 @@
 type Runner = (args: string[], env: NodeJS.ProcessEnv, quiet?: boolean) => Promise<string>;
 
-// Use Wrangler's public CLI, not its private credential files. OAuth tokens stay
-// in memory for read-only discovery. Deployment CLIs use their own login or the supplied API token.
 export async function cloudflareAuthentication(env: NodeJS.ProcessEnv, run: Runner) {
-  const args = ["--filter", "@ispeachy/web", "exec", "wrangler"];
-  let accountId = env.CLOUDFLARE_ACCOUNT_ID;
-  if (!accountId) {
-    let identity: { loggedIn?: boolean; accounts?: { id: string; name: string }[] };
-    try {
-      identity = JSON.parse(await run([...args, "whoami", "--json"], env, true));
-    } catch {
-      throw new Error(
-        "Unable to identify the Cloudflare account. Run pnpm --filter @ispeachy/web exec wrangler login, or set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID for CI",
-      );
-    }
-    if (!identity.loggedIn)
-      throw new Error(
-        "Not logged in to Wrangler; run pnpm --filter @ispeachy/web exec wrangler login",
-      );
-    if (identity.accounts?.length !== 1)
-      throw new Error(
-        "Set CLOUDFLARE_ACCOUNT_ID to select an account; automatic selection requires exactly one accessible account",
-      );
-    accountId = identity.accounts[0].id;
-  }
-  if (!/^[a-f0-9]{32}$/i.test(accountId)) throw new Error("Invalid Cloudflare account ID");
+  const web = ["--filter", "@ispeachy/web", "exec"];
   let token = env.CLOUDFLARE_API_TOKEN;
-  // Custom origins need no direct API discovery; Wrangler handles authentication.
-  if (!token && !env.BETTER_AUTH_URL) {
+  if (!token) {
     try {
       const credentials = JSON.parse(
-        await run([...args, "auth", "token", "--json"], env, true),
-      ) as { type: string; token?: string };
-      if (!["oauth", "api_token"].includes(credentials.type) || !credentials.token)
+        await run([...web, "wrangler", "auth", "token", "--json"], env, true),
+      );
+      if (
+        !["oauth", "api_token"].includes(credentials.type) ||
+        typeof credentials.token !== "string" ||
+        !credentials.token.trim()
+      )
         throw new Error("Unsupported credentials");
       token = credentials.token;
     } catch {
-      // Never propagate parse errors or raw credential output into diagnostics.
+      // Parsing errors may include credentials. Never forward the command output.
       throw new Error(
-        "Unable to obtain Wrangler authentication for origin discovery. Run Wrangler login, or set an API token for CI",
+        "Unable to obtain Wrangler authentication. Run make cf-login or set CLOUDFLARE_API_TOKEN",
       );
     }
   }
+
+  let accountId = env.CLOUDFLARE_ACCOUNT_ID;
+  if (!accountId) {
+    let accounts: { id: string }[];
+    try {
+      // Two results are enough to rule out automatic selection.
+      accounts = JSON.parse(
+        await run(
+          [...web, "cf", "accounts", "list", "--per-page", "2"],
+          { ...env, CLOUDFLARE_API_TOKEN: token },
+          true,
+        ),
+      );
+    } catch {
+      throw new Error(
+        "Unable to list Cloudflare accounts. Check credentials or set CLOUDFLARE_ACCOUNT_ID",
+      );
+    }
+    if (!Array.isArray(accounts) || accounts.length !== 1)
+      throw new Error(
+        "Set CLOUDFLARE_ACCOUNT_ID to select an account; automatic selection requires exactly one accessible account",
+      );
+    accountId = accounts[0]?.id;
+  }
+  if (!accountId || !/^[a-f0-9]{32}$/i.test(accountId))
+    throw new Error("Invalid Cloudflare account ID");
   return { accountId, token };
 }

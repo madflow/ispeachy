@@ -6,6 +6,7 @@
     "dev": "DO_NOT_TRACK=1 tsx scripts/dev.ts",
     "agent": "tsx apps/agent/src/cli.ts",
     "docker:agent": "docker compose -f compose.agent.yaml up --build -d --wait",
+    "setup:cf": "tsx scripts/setup-cf.ts",
     "deploy:cf": "tsx scripts/deploy-cf.ts",
     "docker:dev": "docker compose --env-file .env.docker.dev -f compose.dev.yaml up --build --watch",
     "docker:prod": "docker compose --env-file .env.docker.prod -f compose.prod.yaml up --build -d --wait",

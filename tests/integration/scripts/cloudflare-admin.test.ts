@@ -1,86 +1,64 @@
-import { afterEach, expect, it } from "vitest";
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect, it } from "vitest";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { verifyPassword } from "better-auth/crypto";
 import { bootstrapCloudflareAdministrator } from "../../../scripts/cloudflare-admin";
 import { fixture } from "../../../tests/support/database";
 
-const roots: string[] = [];
-afterEach(() => roots.splice(0).forEach((root) => rmSync(root, { recursive: true, force: true })));
-function target(databaseId = "11111111-1111-4111-8111-111111111111") {
-  const root = mkdtempSync(join(tmpdir(), "ispeachy-admin-test-"));
-  roots.push(root);
-  const config = join(root, "wrangler.json");
-  const accountId = "a".repeat(32);
-  writeFileSync(
-    config,
-    JSON.stringify({
-      account_id: accountId,
-      d1_databases: [{ binding: "DB", database_name: "ispeachy", database_id: databaseId }],
-    }),
-  );
-  return {
-    env: {
-      CLOUDFLARE_ACCOUNT_ID: accountId,
-      ISPEACHY_CF_CONFIG: config,
-      ISPEACHY_CF_DATABASE: "DB",
-      ADMIN_EMAIL: "admin@example.com",
-      ADMIN_PASSWORD: "test-bootstrap-password-123",
-    },
-  };
-}
-it("rejects implicit database targeting before running Wrangler", async () => {
-  await expect(
-    bootstrapCloudflareAdministrator({
-      env: { ADMIN_EMAIL: "admin@example.com", ADMIN_PASSWORD: "test-password-123" },
-      run: () => {
-        throw new Error("must not run");
-      },
-    }),
-  ).rejects.toThrow("explicit ISPEACHY_CF_CONFIG");
-});
-it.each(["00000000-0000-0000-0000-000000000000", "placeholder"])(
-  "rejects unprovisioned database ID %s",
-  async (id) => {
-    await expect(
-      bootstrapCloudflareAdministrator({
-        ...target(id),
-        run: () => {
-          throw new Error("must not run");
-        },
-      }),
-    ).rejects.toThrow("provisioned D1 database ID");
+const account = "a".repeat(32);
+const databaseId = "11111111-1111-4111-8111-111111111111";
+const env = {
+  CLOUDFLARE_ACCOUNT_ID: account,
+  ADMIN_EMAIL: "o'brien@example.com",
+  ADMIN_PASSWORD: "test-bootstrap-password-123",
+};
+const target = { env, account, databaseId };
+
+it.each([undefined, "b".repeat(32)])(
+  "rejects a missing or mismatched account %s",
+  async (account) => {
+    await expect(bootstrapCloudflareAdministrator({ ...target, account })).rejects.toThrow(
+      "matching CLOUDFLARE_ACCOUNT_ID",
+    );
   },
 );
-it("rejects a missing binding or mismatched account", async () => {
-  const { env } = target();
-  await expect(
-    bootstrapCloudflareAdministrator({ env: { ...env, ISPEACHY_CF_DATABASE: "missing" } }),
-  ).rejects.toThrow("provisioned D1 database ID");
-  await expect(
-    bootstrapCloudflareAdministrator({ env: { ...env, CLOUDFLARE_ACCOUNT_ID: "b".repeat(32) } }),
-  ).rejects.toThrow("account must match");
-});
+it.each([undefined, "00000000-0000-0000-0000-000000000000", "placeholder"])(
+  "rejects unprovisioned database ID %s",
+  async (databaseId) => {
+    await expect(bootstrapCloudflareAdministrator({ ...target, databaseId })).rejects.toThrow(
+      "provisioned D1 database ID",
+    );
+  },
+);
 it("keeps bootstrap idempotent and only resets password/sessions explicitly", async () => {
-  const { env } = target(),
-    store = fixture();
+  const store = fixture();
   const files: string[] = [];
   const run = (args: string[]) => {
-    expect(args).toContain("--remote");
-    expect(args).toContain("--config");
-    const path = args[args.indexOf("--file") + 1];
+    expect(args.slice(0, -1)).toEqual([
+      "--filter",
+      "@ispeachy/web",
+      "exec",
+      "cf",
+      "d1",
+      "raw",
+      databaseId,
+      "--body:file",
+    ]);
+    const path = args.at(-1)!;
     files.push(path);
     expect(statSync(path).mode & 0o777).toBe(0o600);
-    const sql = readFileSync(path, "utf8");
-    expect(sql).not.toContain(env.ADMIN_PASSWORD);
-    expect(sql).not.toContain("BEGIN TRANSACTION");
-    expect(sql).not.toContain("COMMIT");
-    store.sqlite.exec(sql);
-    return 0;
+    const body = readFileSync(path, "utf8");
+    expect(body).not.toContain(env.ADMIN_PASSWORD);
+    const { batch } = JSON.parse(body) as { batch: { sql: string; params: string[] }[] };
+    store.sqlite.transaction(() => {
+      for (const { sql, params } of batch) {
+        expect(sql).not.toContain(env.ADMIN_EMAIL);
+        store.sqlite.prepare(sql).run(...params);
+      }
+    })();
+    return JSON.stringify(batch.map(() => ({ success: true })));
   };
   try {
-    await bootstrapCloudflareAdministrator({ env, run });
+    await bootstrapCloudflareAdministrator({ ...target, run });
     const first = store.sqlite.prepare("SELECT user_id,password FROM account").get() as {
       user_id: string;
       password: string;
@@ -92,13 +70,13 @@ it("keeps bootstrap idempotent and only resets password/sessions explicitly", as
       )
       .run(first.user_id);
     const changed = { ...env, ADMIN_PASSWORD: "different-test-password-123" };
-    await bootstrapCloudflareAdministrator({ env: changed, run });
+    await bootstrapCloudflareAdministrator({ ...target, env: changed, run });
     expect(store.sqlite.prepare("SELECT password FROM account").get()).toEqual({
       password: first.password,
     });
     expect(store.sqlite.prepare("SELECT count(*) AS n FROM user").get()).toEqual({ n: 1 });
     expect(store.sqlite.prepare("SELECT count(*) AS n FROM session").get()).toEqual({ n: 1 });
-    await bootstrapCloudflareAdministrator({ env: changed, reset: true, run });
+    await bootstrapCloudflareAdministrator({ ...target, env: changed, reset: true, run });
     const updated = store.sqlite.prepare("SELECT password FROM account").get() as {
       password: string;
     };
@@ -111,16 +89,19 @@ it("keeps bootstrap idempotent and only resets password/sessions explicitly", as
     store.sqlite.close();
   }
 });
-it("removes private SQL files after bootstrap failure", async () => {
-  let file = "";
-  await expect(
-    bootstrapCloudflareAdministrator({
-      ...target(),
-      run: (args) => {
-        file = args[args.indexOf("--file") + 1];
-        return 1;
-      },
-    }),
-  ).rejects.toThrow("administrator bootstrap failed");
-  expect(existsSync(file)).toBe(false);
-});
+it.each(["private-error", "[]", '[{"success":true},{"success":false}]'])(
+  "rejects invalid batch output and removes the private request file: %s",
+  async (output) => {
+    let file = "";
+    await expect(
+      bootstrapCloudflareAdministrator({
+        ...target,
+        run: (args) => {
+          file = args.at(-1)!;
+          return output;
+        },
+      }),
+    ).rejects.toThrow(/^D1 administrator bootstrap failed$/);
+    expect(existsSync(file)).toBe(false);
+  },
+);

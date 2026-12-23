@@ -19,7 +19,7 @@ compose_agent = docker compose -f compose.agent.yaml
         test-docker test-agent-docker test-tcp-docker test-icmp-docker test-dns-docker \
         test-tls-docker test-websocket-docker test-http-json-docker \
         docker-dev docker-dev-down docker-prod docker-prod-logs docker-prod-down \
-        cf-login cf-dry-run cf-deploy cf-upgrade-dry-run cf-upgrade \
+        cf-setup cf-login cf-dry-run cf-deploy cf-upgrade-dry-run cf-upgrade \
         agent-enroll agent-run agent-health docker-agent docker-agent-icmp docker-agent-down \
         db-migrate bootstrap admin-reset backup-export backup-restore egress
 
@@ -152,9 +152,11 @@ docker-prod-down: ## Stop the production stack without deleting volumes.
 
 ##@ Cloudflare
 
-cf-login: ## Sign in to Cloudflare with Wrangler and cf.
+cf-setup: ## Create a private .env.cloudflare for a new installation.
+	pnpm setup:cf
+
+cf-login: ## Sign in once for Cloudflare deployment.
 	pnpm --filter @ispeachy/web exec wrangler login
-	pnpm --filter @ispeachy/web exec cf auth login
 
 cf-dry-run: ## Check the deployment without changing cloud resources.
 	pnpm deploy:cf --dry-run

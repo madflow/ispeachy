@@ -19,7 +19,7 @@ Ispeachy is a single-admin uptime monitor you can self-host with Docker Compose 
 
 Run commands from the repository root. Run `make` or `make help` to list targets for development, checks, deployment, agents, and SQLite operations. The Makefile wraps the existing pnpm and Docker Compose commands; if you don't use Make, see the [deployment guide](apps/docs/deployment.md) and [testing guide](tests/README.md) for the underlying commands.
 
-Each setup below starts by copying its own environment file. **Edit the copy before starting the app** and replace all example credentials:
+Cloudflare setup prompts for the administrator login and generates keys. For manual setup, copy the appropriate example environment file and replace all example credentials:
 
 - `ADMIN_EMAIL` and `ADMIN_PASSWORD`: set the administrator login and a unique password (12–128 characters). The email is a login identifier only. There is no public signup or email delivery.
 - `BETTER_AUTH_SECRET` and `ENCRYPTION_KEY`: run `openssl rand -base64 32` **twice** and use a different output for each value.
@@ -37,14 +37,14 @@ Use Node **26.12.1**, pnpm **12.15.0**, and a Cloudflare account with its `worke
 
 ```sh
 make install
-cp .env.cloudflare.example .env.cloudflare
-chmod 600 .env.cloudflare
-# Edit .env.cloudflare as described above.
+make cf-setup
 make cf-login
 make cf-dry-run
 ```
 
-`make cf-login` signs in to both Wrangler and `cf`. If you use an account API token for both CLIs, skip this step. If you have access to several accounts, set `CLOUDFLARE_ACCOUNT_ID` before the dry run. The dry run reads account metadata and checks both Worker packages without changing cloud resources. Confirm the account and database, then publish:
+`make cf-setup` is for new installations only. It creates `.env.cloudflare` without overwriting an existing file. Back it up securely.
+
+`make cf-login` signs in once through Wrangler. The deployer passes the same token to `cf`. Skip login if you supply an API token. If you have access to several accounts, set `CLOUDFLARE_ACCOUNT_ID` before the dry run. The dry run reads account metadata and checks both Worker packages without changing cloud resources. Confirm the account and database, then publish:
 
 ```sh
 make cf-deploy

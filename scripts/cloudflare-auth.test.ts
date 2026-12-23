@@ -16,10 +16,14 @@ it("allows OAuth without an API token or account ID in deployment configuration"
 it("discovers a sole OAuth account and captures the token only through quiet commands", async () => {
   const run = vi.fn(async (args: string[], env: NodeJS.ProcessEnv, quiet?: boolean) => {
     expect(quiet).toBe(true);
-    expect(env.CLOUDFLARE_API_TOKEN).toBeUndefined();
-    return args.includes("whoami")
-      ? JSON.stringify({ loggedIn: true, accounts: [{ id: accountId, name: "test" }] })
-      : JSON.stringify({ type: "oauth", token: "test-oauth-secret" });
+    if (args.includes("wrangler")) {
+      expect(env.CLOUDFLARE_API_TOKEN).toBeUndefined();
+      expect(args.slice(3)).toEqual(["wrangler", "auth", "token", "--json"]);
+      return JSON.stringify({ type: "oauth", token: "test-oauth-secret" });
+    }
+    expect(args.slice(3)).toEqual(["cf", "accounts", "list", "--per-page", "2"]);
+    expect(env.CLOUDFLARE_API_TOKEN).toBe("test-oauth-secret");
+    return JSON.stringify([{ id: accountId, name: "test" }]);
   });
   expect(await cloudflareAuthentication({}, run)).toEqual({
     accountId,
@@ -37,22 +41,15 @@ it("uses an explicit CI token/account without touching OAuth credentials", async
   ).toEqual({ accountId, token: "ci-secret" });
   expect(run).not.toHaveBeenCalled();
 });
-it("requires explicit account selection for multiple accounts", async () => {
-  const run = vi.fn(async () =>
-    JSON.stringify({ loggedIn: true, accounts: [{ id: accountId }, { id: "b".repeat(32) }] }),
-  );
-  await expect(cloudflareAuthentication({}, run)).rejects.toThrow("Set CLOUDFLARE_ACCOUNT_ID");
-});
-it("does not extract OAuth credentials when a custom origin is configured", async () => {
-  const run = vi.fn();
-  expect(
-    await cloudflareAuthentication(
-      { CLOUDFLARE_ACCOUNT_ID: accountId, BETTER_AUTH_URL: "https://example.com" },
-      run,
-    ),
-  ).toEqual({ accountId, token: undefined });
-  expect(run).not.toHaveBeenCalled();
-});
+it.each([{ accounts: [] }, { accounts: [{ id: accountId }, { id: "b".repeat(32) }] }])(
+  "requires selection unless exactly one account is accessible (%j)",
+  async ({ accounts }) => {
+    const run = vi.fn(async () => JSON.stringify(accounts));
+    await expect(
+      cloudflareAuthentication({ CLOUDFLARE_API_TOKEN: "ci-secret" }, run),
+    ).rejects.toThrow("Set CLOUDFLARE_ACCOUNT_ID");
+  },
+);
 it("reports expired/missing authentication without leaking credential output", async () => {
   const run = vi.fn(async () => {
     throw new Error("private-oauth-secret");
@@ -67,11 +64,9 @@ it("does not leak malformed token JSON through parsing diagnostics", async () =>
     "Unable to obtain Wrangler authentication",
   );
 });
-it.each([[], undefined])("fails closed when no account is available", async (accounts) => {
-  const run = vi.fn(async () => JSON.stringify({ loggedIn: true, accounts }));
-  await expect(cloudflareAuthentication({}, run)).rejects.toThrow("Set CLOUDFLARE_ACCOUNT_ID");
-});
-it("provides a login instruction when Wrangler is logged out", async () => {
-  const run = vi.fn(async () => JSON.stringify({ loggedIn: false }));
-  await expect(cloudflareAuthentication({}, run)).rejects.toThrow("Not logged in");
+it("rejects malformed account IDs", async () => {
+  const run = vi.fn(async () => JSON.stringify([{ id: "bad" }]));
+  await expect(
+    cloudflareAuthentication({ CLOUDFLARE_API_TOKEN: "ci-secret" }, run),
+  ).rejects.toThrow("Invalid Cloudflare account ID");
 });

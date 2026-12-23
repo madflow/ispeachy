@@ -35,7 +35,18 @@ function runPnpm(
   });
 }
 
-// The web build records deployment values in cf Build Output. Wrangler handles D1 and the probe.
+function provisionedId(database: { name: string; uuid: string }) {
+  if (database.name !== databaseName) throw new Error("D1 returned an unexpected database name");
+  const id = database.uuid;
+  if (
+    typeof id !== "string" ||
+    !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id) ||
+    id === placeholderDatabaseId
+  )
+    throw new Error("D1 returned an invalid database ID");
+  return id;
+}
+
 export async function deployCloudflare(options: {
   root: string;
   env: NodeJS.ProcessEnv;
@@ -57,35 +68,21 @@ export async function deployCloudflare(options: {
   const run =
     options.run ?? ((args, environment, quiet) => runPnpm(root, args, environment, quiet));
   const log = options.log ?? console.log;
-  const web = ["--filter", "@ispeachy/web", "exec"];
-  const d1 = [...web, "wrangler", "d1"];
-  const cf = [...web, "cf"];
-  const probe = ["--filter", "@ispeachy/probe", "exec", "wrangler"];
+  const d1 = ["--filter", "@ispeachy/web", "exec", "cf", "d1"];
   const authentication = await cloudflareAuthentication(env, run);
   env.CLOUDFLARE_ACCOUNT_ID = authentication.accountId;
-  const origin = await cloudflareOrigin(
-    { ...env, CLOUDFLARE_API_TOKEN: authentication.token },
-    workerName,
-    options.fetcher,
-  );
-  const list = async () => {
-    const databases = JSON.parse(await run([...d1, "list", "--json"], env, true)) as {
-      name: string;
-      uuid: string;
-    }[];
-    const matches = databases.filter((d) => d.name === databaseName);
-    if (matches.length > 1) throw new Error("Ambiguous D1 database name; refusing deployment");
-    const id = matches[0]?.uuid;
-    if (
-      matches.length &&
-      (!id ||
-        !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id) ||
-        id === placeholderDatabaseId)
-    )
-      throw new Error("D1 returned an invalid database ID");
-    return id;
-  };
-  let databaseId = await list();
+  env.CLOUDFLARE_API_TOKEN = authentication.token;
+  const origin = await cloudflareOrigin(env, workerName, options.fetcher);
+  const databases = JSON.parse(
+    await run([...d1, "list", "--name", databaseName], env, true).catch(() => {
+      throw new Error(
+        "Cannot list D1 databases. Check the account and D1 permissions, then run make cf-login or set CLOUDFLARE_API_TOKEN",
+      );
+    }),
+  ) as { name: string; uuid: string }[];
+  const matches = databases.filter((d) => d.name === databaseName);
+  if (matches.length > 1) throw new Error("Ambiguous D1 database name; refusing deployment");
+  let databaseId = matches.length ? provisionedId(matches[0]) : undefined;
   if (!databaseId && options.existing)
     throw new Error("Existing D1 database not found; refusing to create a replacement");
   const mode = env.EGRESS_MODE ?? "native";
@@ -109,23 +106,10 @@ export async function deployCloudflare(options: {
     return run(["build"], buildEnv);
   };
   await build(databaseId ?? placeholderDatabaseId);
-  if (!options.dryRun && !env.CLOUDFLARE_API_TOKEN) {
-    try {
-      const identity = JSON.parse(await run([...cf, "auth", "whoami", "--json"], env, true)) as {
-        authenticated?: boolean;
-      };
-      if (identity.authenticated !== true) throw new Error("cf is not authenticated");
-    } catch {
-      throw new Error(
-        "Sign in with pnpm --filter @ispeachy/web exec cf auth login, or set CLOUDFLARE_API_TOKEN",
-      );
-    }
-  }
   if (!databaseId && !options.dryRun) {
-    await run([...d1, "create", databaseName, "--update-config=false"], env);
-    databaseId = await list();
-    if (!databaseId)
-      throw new Error("Created D1 database was not found; rerun after checking the account");
+    databaseId = provisionedId(
+      JSON.parse(await run([...d1, "create", "--name", databaseName], env, true)),
+    );
     await build(databaseId);
   }
   if (!databaseId)
@@ -137,69 +121,60 @@ export async function deployCloudflare(options: {
   );
   const directory = mkdtempSync(join(tmpdir(), "ispeachy-deploy-"));
   try {
-    if (!options.dryRun) {
-      const configPath = join(directory, "d1.json");
-      writeFileSync(
-        configPath,
-        JSON.stringify({
-          account_id: env.CLOUDFLARE_ACCOUNT_ID,
-          d1_databases: [
-            {
-              binding: "DB",
-              database_name: databaseName,
-              database_id: databaseId,
-              migrations_dir: resolve(root, "packages/db/migrations"),
-            },
-          ],
-        }),
-        { mode: 0o600 },
+    if (!options.dryRun && databaseId) {
+      await run(
+        [
+          ...d1,
+          "migrations",
+          "apply",
+          databaseId,
+          "--dir",
+          resolve(root, "packages/db/migrations"),
+        ],
+        env,
       );
-      await run([...d1, "migrations", "apply", "DB", "--remote", "--config", configPath], env);
-      await run(["bootstrap:cloudflare"], {
-        ...env,
-        ISPEACHY_CF_CONFIG: configPath,
-        ISPEACHY_CF_DATABASE: "DB",
-      });
+      await run(
+        [
+          "bootstrap:cloudflare",
+          "--account",
+          authentication.accountId,
+          "--database-id",
+          databaseId,
+        ],
+        env,
+      );
     }
     const appSecrets: Record<string, string> = {
       BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET!,
       ENCRYPTION_KEY: env.ENCRYPTION_KEY!,
     };
     const probeSecrets: Record<string, string> = {};
-    const probeArgs = [
-      ...probe,
-      "deploy",
-      "--config",
-      resolve(root, "apps/probe/wrangler.jsonc"),
-      "--var",
-      "EGRESS_MODE:" + mode,
-    ];
     if (mode === "gateway") {
       appSecrets.EGRESS_GATEWAY_TOKEN = env.EGRESS_GATEWAY_TOKEN!;
       probeSecrets.EGRESS_GATEWAY_TOKEN = env.EGRESS_GATEWAY_TOKEN!;
-      probeArgs.push("--var", "EGRESS_GATEWAY_URL:" + env.EGRESS_GATEWAY_URL);
     }
-    const appFile = join(directory, "application.json"),
-      probeFile = join(directory, "probe.json");
-    writeFileSync(appFile, JSON.stringify(appSecrets), { mode: 0o600 });
-    writeFileSync(probeFile, JSON.stringify(probeSecrets), { mode: 0o600 });
-    const appArgs = [
-      ...cf,
-      "deploy",
-      "--prebuilt",
-      "--mode",
-      "production",
-      "--provision=false",
-      "--secrets-file",
-      appFile,
-    ];
-    probeArgs.push("--secrets-file", probeFile);
-    if (options.dryRun) {
-      probeArgs.push("--dry-run");
-      appArgs.push("--dry-run");
+    for (const [worker, secrets] of [
+      ["probe", probeSecrets],
+      ["web", appSecrets],
+    ] as const) {
+      const file = join(directory, worker + ".json");
+      writeFileSync(file, JSON.stringify(secrets), { mode: 0o600 });
+      const args = [
+        "--filter",
+        "@ispeachy/" + worker,
+        "exec",
+        "cf",
+        "deploy",
+        "--prebuilt",
+        "--mode",
+        "production",
+        "--provision=false",
+        "--secrets-file",
+        file,
+      ];
+      if (options.dryRun) args.push("--dry-run");
+      await run(args, env);
     }
-    await run(probeArgs, env);
-    await run(appArgs, env);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -222,7 +197,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   });
   if (values.help)
     console.log(
-      "pnpm deploy:cf [--dry-run] [--existing] [--env-file path]\nBuild, discover/create D1, migrate, bootstrap and deploy via Wrangler and cf. --existing refuses to create a missing database. --dry-run only reads cloud metadata and validates packaging.",
+      "pnpm deploy:cf [--dry-run] [--existing] [--env-file path]\nBuild, discover/create D1, migrate, bootstrap and deploy via cf. --existing refuses to create a missing database. --dry-run only reads cloud metadata and validates packaging.",
     );
   else {
     let env: NodeJS.ProcessEnv | undefined;

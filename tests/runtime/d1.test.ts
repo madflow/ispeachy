@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { Miniflare } from "miniflare";
+import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { readMigrations } from "../support/database";
@@ -37,7 +37,7 @@ import {
   bulkPauseMonitors,
 } from "../../packages/domain/src/index";
 import { sql, eq } from "drizzle-orm";
-const mf = new Miniflare({
+const options = convertV4MiniflareOptions({
   modules: true,
   // Execute the actual recurrence evaluator in workerd, not a copied algorithm.
   script:
@@ -52,6 +52,7 @@ const mf = new Miniflare({
   d1Databases: ["DB"],
   compatibilityDate: "2026-08-01",
 });
+const mf = new Miniflare(options);
 let store: ReturnType<typeof d1Store>;
 beforeAll(async () => {
   const binding = await mf.getD1Database("DB");

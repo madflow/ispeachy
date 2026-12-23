@@ -36,7 +36,6 @@ function fixture() {
     writeFileSync(full, content);
   }
   const builds: NodeJS.ProcessEnv[] = [];
-  const migrationConfigs: { path: string; config: unknown }[] = [];
   let databases = [{ name: "ispeachy", uuid: databaseId }];
   const secretFiles: string[] = [];
   const run = vi.fn(async (args: string[], env: NodeJS.ProcessEnv) => {
@@ -56,13 +55,8 @@ function fixture() {
       ])
         expect(env[secret]).toBeUndefined();
     }
-    if (args.includes("migrations")) {
-      const path = args[args.indexOf("--config") + 1];
-      expect(statSync(path).mode & 0o777).toBe(0o600);
-      migrationConfigs.push({ path, config: JSON.parse(readFileSync(path, "utf8")) });
-    }
     if (args.includes("list")) return JSON.stringify(databases);
-    if (args.includes("create")) databases = [{ name: "ispeachy", uuid: databaseId }];
+    if (args.includes("create")) return JSON.stringify({ name: "ispeachy", uuid: databaseId });
     if (args.includes("--secrets-file")) {
       const secretFile = args[args.indexOf("--secrets-file") + 1];
       secretFiles.push(secretFile);
@@ -72,6 +66,7 @@ function fixture() {
       expect(secrets.CLOUDFLARE_API_TOKEN).toBeUndefined();
       if (args.includes("@ispeachy/web"))
         expect(secrets.BETTER_AUTH_SECRET).toBe(credentials.BETTER_AUTH_SECRET);
+      else expect(Object.keys(secrets).filter((key) => key !== "EGRESS_GATEWAY_TOKEN")).toEqual([]);
     }
     return "";
   });
@@ -82,7 +77,6 @@ function fixture() {
     root,
     file,
     builds,
-    migrationConfigs,
     run,
     fetcher,
     secretFiles,
@@ -178,17 +172,19 @@ it("builds for the existing D1 and orders migration, bootstrap, probe and prebui
     ),
   ).toEqual(["--filter", "build", "migrate", "bootstrap", "@ispeachy/probe", "@ispeachy/web"]);
   expect(calls.flat()).not.toContain("create");
-  expect(calls.at(-1)?.slice(0, 9)).toEqual([
-    "--filter",
-    "@ispeachy/web",
-    "exec",
-    "cf",
-    "deploy",
-    "--prebuilt",
-    "--mode",
-    "production",
-    "--provision=false",
-  ]);
+  for (const args of calls.slice(-2)) {
+    expect(args.slice(2)).toEqual([
+      "exec",
+      "cf",
+      "deploy",
+      "--prebuilt",
+      "--mode",
+      "production",
+      "--provision=false",
+      "--secrets-file",
+      expect.any(String),
+    ]);
+  }
   expect(f.builds).toHaveLength(1);
   expect(f.builds[0]).toMatchObject({
     ISPEACHY_CF_DEPLOY_BUILD: "1",
@@ -197,22 +193,23 @@ it("builds for the existing D1 and orders migration, bootstrap, probe and prebui
     BETTER_AUTH_URL: "https://ispeachy-app.example.workers.dev",
     EGRESS_MODE: "native",
   });
-  const [{ path, config }] = f.migrationConfigs;
-  expect(config).toEqual({
-    account_id: credentials.CLOUDFLARE_ACCOUNT_ID,
-    d1_databases: [
-      {
-        binding: "DB",
-        database_name: "ispeachy",
-        database_id: databaseId,
-        migrations_dir: join(f.root, "packages/db/migrations"),
-      },
-    ],
-  });
-  expect(
-    f.run.mock.calls.find(([args]) => args.includes("bootstrap:cloudflare"))![1],
-  ).toMatchObject({ ISPEACHY_CF_CONFIG: path, ISPEACHY_CF_DATABASE: "DB" });
-  expect(existsSync(path)).toBe(false);
+  expect(calls[0].slice(3)).toEqual(["cf", "d1", "list", "--name", "ispeachy"]);
+  expect(calls[2].slice(3)).toEqual([
+    "cf",
+    "d1",
+    "migrations",
+    "apply",
+    databaseId,
+    "--dir",
+    join(f.root, "packages/db/migrations"),
+  ]);
+  expect(calls[3]).toEqual([
+    "bootstrap:cloudflare",
+    "--account",
+    credentials.CLOUDFLARE_ACCOUNT_ID,
+    "--database-id",
+    databaseId,
+  ]);
   expect(f.secretFiles).toHaveLength(2);
   expect(f.secretFiles.every((path) => !existsSync(path))).toBe(true);
 });
@@ -221,9 +218,14 @@ it("creates D1 only when absent and discovers its explicit ID", async () => {
   f.databases([]);
   await f.deploy();
   expect(f.run.mock.calls.filter(([args]) => args.includes("create"))).toHaveLength(1);
-  expect(f.run.mock.calls.find(([args]) => args.includes("create"))![0]).toContain(
-    "--update-config=false",
-  );
+  expect(f.run.mock.calls.find(([args]) => args.includes("create"))![0].slice(3)).toEqual([
+    "cf",
+    "d1",
+    "create",
+    "--name",
+    "ispeachy",
+  ]);
+  expect(f.run.mock.calls.filter(([args]) => args.includes("list"))).toHaveLength(1);
   expect(f.builds.map((env) => env.ISPEACHY_CF_DATABASE_ID)).toEqual([
     "00000000-0000-0000-0000-000000000000",
     databaseId,
@@ -326,29 +328,44 @@ it("stops before remote writes if the initial build fails", async () => {
     return normal(args, env);
   });
   await expect(f.deploy()).rejects.toThrow("build failed");
-  expect(f.run.mock.calls.map(([args]) => args.at(-1))).toEqual(["--json", "build"]);
+  expect(f.run.mock.calls.map(([args]) => args.at(-1))).toEqual(["ispeachy", "build"]);
 });
-it("stops before cloud writes if cf reports a missing OAuth login", async () => {
+it("uses one Wrangler login for cf and bootstrap even with a custom origin", async () => {
+  const f = fixture();
+  f.run.mockResolvedValueOnce(JSON.stringify({ type: "oauth", token: "test-oauth-token" }));
+  await f.deploy({
+    env: {
+      ...credentials,
+      CLOUDFLARE_API_TOKEN: undefined,
+      BETTER_AUTH_URL: "https://monitor.example.com",
+    },
+  });
+  const [login, ...calls] = f.run.mock.calls;
+  expect(login[0].slice(3)).toEqual(["wrangler", "auth", "token", "--json"]);
+  for (const [args, env] of calls) {
+    expect(args).not.toContain("test-oauth-token");
+    expect(env.CLOUDFLARE_API_TOKEN).toBe(args[0] === "build" ? undefined : "test-oauth-token");
+  }
+  expect(f.fetcher).not.toHaveBeenCalled();
+});
+it("stops before building or writing when cf cannot list databases", async () => {
+  const f = fixture();
+  f.run.mockRejectedValueOnce(new Error("not logged in"));
+  await expect(f.deploy()).rejects.toThrow("make cf-login");
+  expect(f.run).toHaveBeenCalledTimes(1);
+});
+it.each([
+  { name: "other", uuid: databaseId },
+  { name: "ispeachy", uuid: "invalid" },
+])("rejects an unexpected creation result %o", async (created) => {
   const f = fixture();
   f.databases([]);
   const normal = f.run.getMockImplementation()!;
-  f.run.mockImplementation(async (args, env) => {
-    if (args.includes("cf") && args.includes("whoami"))
-      return JSON.stringify({ authenticated: false, error: "Not logged in" });
-    return normal(args, env);
-  });
-  await expect(
-    f.deploy({
-      env: {
-        ...credentials,
-        CLOUDFLARE_API_TOKEN: undefined,
-        BETTER_AUTH_URL: "https://monitor.example.com",
-      },
-    }),
-  ).rejects.toThrow("cf auth login");
-  expect(
-    f.run.mock.calls.map(([args]) => (args.includes("whoami") ? "whoami" : args.at(-1))),
-  ).toEqual(["--json", "build", "whoami"]);
+  f.run.mockImplementation(async (args, env) =>
+    args.includes("create") ? JSON.stringify(created) : normal(args, env),
+  );
+  await expect(f.deploy()).rejects.toThrow("D1 returned");
+  expect(f.run.mock.calls.at(-1)![0]).toContain("create");
 });
 it("rejects invalid database IDs before migrations or publication", async () => {
   const f = fixture();

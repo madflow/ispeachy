@@ -22,6 +22,8 @@
       "project": ["src/**/*.ts"]
     },
     "apps/probe": {
+      "ignoreDependencies": ["wrangler"],
+      "entry": ["src/index.ts", "cloudflare.config.ts"],
       "project": ["src/**/*.ts"]
     },
     "apps/docs": {},
