@@ -8,7 +8,9 @@
       "project": ["scripts/**/*.ts", "tests/**/*.ts", "*.ts"]
     },
     "apps/web": {
+      "ignoreDependencies": ["wrangler"],
       "entry": [
+        "cloudflare.config.ts",
         "src/routes/**/*.tsx",
         "src/backend/cloudflare-runtime.ts",
         "src/backend/node-runtime.ts",

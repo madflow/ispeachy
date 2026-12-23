@@ -3,9 +3,25 @@
   "globalDependencies": ["packages/**/src/**", "tsconfig.json"],
   "tasks": {
     "build": {
-      "env": ["ISPEACHY_TARGET", "NODE_ENV"],
+      "env": [
+        "ISPEACHY_TARGET",
+        "NODE_ENV",
+        "ISPEACHY_CF_DEPLOY_BUILD",
+        "ISPEACHY_CF_DATABASE_ID",
+        "CLOUDFLARE_ACCOUNT_ID",
+        "ADMIN_EMAIL",
+        "BETTER_AUTH_URL",
+        "EGRESS_MODE",
+        "EGRESS_GATEWAY_URL"
+      ],
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".output/**", ".vitepress/dist/**", "src/routeTree.gen.ts"]
+      "outputs": [
+        "dist/**",
+        ".cloudflare/output/**",
+        ".output/**",
+        ".vitepress/dist/**",
+        "src/routeTree.gen.ts"
+      ]
     },
     "typecheck": {
       "dependsOn": ["^typecheck"],
