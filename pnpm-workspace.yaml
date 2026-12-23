@@ -80,5 +80,5 @@ catalog:
   vitepress: 1.6.4
   vitest: 5.0.5
   wrangler: 4.152.0
-  ws: 8.23.2
+  ws: 8.23.4
   zod: 4.6.7
