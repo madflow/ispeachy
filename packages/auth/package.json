@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@better-auth/api-key": "1.7.31",
+    "@better-auth/api-key": "1.7.32",
     "@ispeachy/db": "workspace:*",
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:"
