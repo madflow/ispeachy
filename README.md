@@ -39,7 +39,7 @@ Use Node **26.12.1**, pnpm **12.15.0**, and a Cloudflare account with its `worke
 make install
 make cf-setup
 make cf-login
-make cf-dry-run
+make cf-dry-run CREATE_D1=1
 ```
 
 `make cf-setup` is for new installations only. It creates `.env.cloudflare` without overwriting an existing file. Back it up securely.
@@ -47,12 +47,12 @@ make cf-dry-run
 `make cf-login` signs in once through Wrangler. The deployer passes the same token to `cf`. Skip login if you supply an API token. If you have access to several accounts, set `CLOUDFLARE_ACCOUNT_ID` before the dry run. The dry run reads account metadata and checks both Worker packages without changing cloud resources. Confirm the account and database, then publish:
 
 ```sh
-make cf-deploy
+make cf-deploy CREATE_D1=1
 ```
 
 The deployer discovers the `workers.dev` URL, creates or reuses D1, applies migrations, provisions the administrator, then publishes the internal probe Worker and the dashboard Worker with its assets and schedules. Open the application URL and sign in.
 
-**Upgrading?** Back up D1, keep your existing `.env.cloudflare`, and use `make cf-upgrade-dry-run` followed by `make cf-upgrade`. This prevents accidental creation of an empty replacement database. See the [Cloudflare deployment guide](apps/docs/deployment.md#cloudflare--exactly-two-workers) for CI tokens, custom domains and recovery.
+**Upgrading?** Back up D1, keep your existing `.env.cloudflare`, and use `make cf-dry-run` followed by `make cf-deploy`. Both stop if D1 is missing. Only pass `CREATE_D1=1` for a new installation. See the [Cloudflare deployment guide](apps/docs/deployment.md#cloudflare--exactly-two-workers) for CI tokens, custom domains and recovery.
 
 ## Deploy with Docker Compose
 

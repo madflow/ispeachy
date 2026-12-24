@@ -70,7 +70,7 @@ async function main() {
     rl.close();
   }
   console.log(
-    "Created .env.cloudflare. Back it up securely before deploying. Next: make cf-login and make cf-dry-run.",
+    "Created .env.cloudflare. Back it up securely before deploying. Next: make cf-login and make cf-dry-run CREATE_D1=1.",
   );
 }
 

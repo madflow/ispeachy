@@ -19,7 +19,7 @@ compose_agent = docker compose -f compose.agent.yaml
         test-docker test-agent-docker test-tcp-docker test-icmp-docker test-dns-docker \
         test-tls-docker test-websocket-docker test-http-json-docker \
         docker-dev docker-dev-down docker-prod docker-prod-logs docker-prod-down \
-        cf-setup cf-login cf-dry-run cf-deploy cf-upgrade-dry-run cf-upgrade \
+        cf-setup cf-login cf-dry-run cf-deploy \
         agent-enroll agent-run agent-health docker-agent docker-agent-icmp docker-agent-down \
         db-migrate bootstrap admin-reset backup-export backup-restore egress
 
@@ -158,17 +158,18 @@ cf-setup: ## Create a private .env.cloudflare for a new installation.
 cf-login: ## Sign in once for Cloudflare deployment.
 	pnpm --filter @ispeachy/web exec wrangler login
 
-cf-dry-run: ## Check the deployment without changing cloud resources.
-	pnpm deploy:cf --dry-run
+# Never authorize provisioning through an inherited shell variable.
+ifeq ($(origin CREATE_D1):$(CREATE_D1),command line:1)
+cf-dry-run cf-deploy: override cf_create := --create
+else
+cf-dry-run cf-deploy: override cf_create :=
+endif
 
-cf-deploy: ## Deploy both Workers, creating D1 if needed.
-	pnpm deploy:cf
+cf-dry-run: ## Check deployment without writes (CREATE_D1=1 for a new database).
+	pnpm deploy:cf --dry-run $(cf_create)
 
-cf-upgrade-dry-run: ## Check an upgrade and require the existing D1 database.
-	pnpm deploy:cf --existing --dry-run
-
-cf-upgrade: ## Deploy both Workers without creating a replacement D1 database.
-	pnpm deploy:cf --existing
+cf-deploy: ## Deploy both Workers. Use CREATE_D1=1 to allow a missing database.
+	pnpm deploy:cf $(cf_create)
 
 ##@ Outbound agents
 

@@ -216,7 +216,7 @@ it("builds for the existing D1 and orders migration, bootstrap, probe and prebui
 it("creates D1 only when absent and discovers its explicit ID", async () => {
   const f = fixture();
   f.databases([]);
-  await f.deploy();
+  await f.deploy({ create: true });
   expect(f.run.mock.calls.filter(([args]) => args.includes("create"))).toHaveLength(1);
   expect(f.run.mock.calls.find(([args]) => args.includes("create"))![0].slice(3)).toEqual([
     "cf",
@@ -235,20 +235,28 @@ it("creates D1 only when absent and discovers its explicit ID", async () => {
     calls.findIndex((args) => args.includes("create")),
   );
 });
-it("existing mode refuses to create a replacement database", async () => {
+it.each([false, true])(
+  "stops at discovery when D1 is missing by default (dry run: %s)",
+  async (dryRun) => {
+    const f = fixture();
+    f.databases([]);
+    await expect(f.deploy({ dryRun })).rejects.toThrow("use --create");
+    expect(f.run).toHaveBeenCalledTimes(1);
+    expect(f.run.mock.calls[0][0]).toContain("list");
+  },
+);
+it("reuses an existing D1 even when creation is allowed", async () => {
   const f = fixture();
-  f.databases([]);
-  await expect(f.deploy({ existing: true })).rejects.toThrow("refusing to create");
-  expect(
-    f.run.mock.calls.some(([args]) => args.includes("create") || args.includes("deploy")),
-  ).toBe(false);
+  await f.deploy({ create: true });
+  expect(f.run.mock.calls.some(([args]) => args.includes("create"))).toBe(false);
+  expect(f.builds[0].ISPEACHY_CF_DATABASE_ID).toBe(databaseId);
 });
 it.each([false, true])(
   "dry run never provisions, migrates, bootstraps or publishes (existing DB: %s)",
   async (existing) => {
     const f = fixture();
     if (!existing) f.databases([]);
-    await f.deploy({ dryRun: true });
+    await f.deploy({ dryRun: true, create: !existing });
     const calls = f.run.mock.calls.map(([args]) => args);
     expect(
       calls.some(
@@ -327,7 +335,7 @@ it("stops before remote writes if the initial build fails", async () => {
     if (args[0] === "build") throw new Error("build failed");
     return normal(args, env);
   });
-  await expect(f.deploy()).rejects.toThrow("build failed");
+  await expect(f.deploy({ create: true })).rejects.toThrow("build failed");
   expect(f.run.mock.calls.map(([args]) => args.at(-1))).toEqual(["ispeachy", "build"]);
 });
 it("uses one Wrangler login for cf and bootstrap even with a custom origin", async () => {
@@ -364,7 +372,7 @@ it.each([
   f.run.mockImplementation(async (args, env) =>
     args.includes("create") ? JSON.stringify(created) : normal(args, env),
   );
-  await expect(f.deploy()).rejects.toThrow("D1 returned");
+  await expect(f.deploy({ create: true })).rejects.toThrow("D1 returned");
   expect(f.run.mock.calls.at(-1)![0]).toContain("create");
 });
 it("rejects invalid database IDs before migrations or publication", async () => {

@@ -68,8 +68,8 @@ Use Node **26.12.1** and pnpm **12.15.0** and a Cloudflare account with its work
 pnpm install --frozen-lockfile
 pnpm setup:cf
 pnpm --filter @ispeachy/web exec wrangler login
-pnpm deploy:cf --dry-run
-pnpm deploy:cf
+pnpm deploy:cf --create --dry-run
+pnpm deploy:cf --create
 ```
 
 Run `pnpm setup:cf` **only for a new installation**. It prompts for the administrator email and a hidden password (12–128 characters), generates two independent keys, and creates `.env.cloudflare` with owner-only permissions. It never overwrites a file or contacts Cloudflare. Back up the file securely. For an existing database, restore the original keys instead of generating new ones.
@@ -82,26 +82,26 @@ For CI, set CLOUDFLARE_ACCOUNT_ID and an account-scoped CLOUDFLARE_API_TOKEN wit
 
 The command:
 
-1. Looks up D1 by exact name in the selected account.
+1. Looks up D1 by exact name in the selected account. Both deployment and dry run stop if D1 is missing unless you pass `--create` (`CREATE_D1=1` on the Make command line). If D1 already exists, the deployer reuses it.
 2. Builds the application, probe, and documentation. For a new installation, the first build must pass before the deployer creates D1 and rebuilds with the assigned database ID.
 3. Applies migrations by database ID with `cf`, then bootstraps the administrator with a single `cf d1 raw` batch. It keeps existing passwords and migration history.
 4. Deploys the private probe first, then the application with `cf deploy --prebuilt`. Each Worker receives a separate private secrets file. `ADMIN_PASSWORD` is never uploaded as a binding.
 
 The Cloudflare deployer does not read credentials from `.env`. Shell values override `.env.cloudflare`; select another file with `--env-file path`. Source configs are not rewritten. Use the root deployer rather than publishing the source application's placeholder D1 ID directly.
 
-`--dry-run` builds, reads cloud metadata and validates packaging with `cf deploy --prebuilt --dry-run` for both Workers; it never creates D1, runs SQL/bootstrap or publishes. When D1 is absent, packaging uses the build placeholder. This is not a remote infrastructure diff and does not prove runtime behavior. The deployer does not run tests, enable paid plans, or provision a gateway.
+`--dry-run` builds, reads cloud metadata and validates packaging with `cf deploy --prebuilt --dry-run` for both Workers; it never creates D1, runs SQL/bootstrap or publishes. With `--create` and no existing D1, packaging uses the build placeholder. This is not a remote infrastructure diff and does not prove runtime behavior. The deployer does not run tests, enable paid plans, or provision a gateway.
 
 ### Existing installations
 
 Back up D1 and stable keys first. Keep the same account, physical names, auth origin, BETTER_AUTH_SECRET and ENCRYPTION_KEY:
 
 ```sh
-pnpm deploy:cf --existing --dry-run
+pnpm deploy:cf --dry-run
 # Verify the printed account and D1 UUID against the existing installation.
-pnpm deploy:cf --existing
+pnpm deploy:cf
 ```
 
-`--existing` refuses to create a replacement if the named D1 database is missing. No import/adoption is needed for Wrangler installations. If another infrastructure tool manages these resources, stop its jobs and transfer ownership without deleting cloud resources before deploying.
+If D1 is missing, verify the account and database name before retrying. Do not use `--create` to recover an existing installation. No import/adoption is needed for Wrangler installations. If another infrastructure tool manages these resources, stop its jobs and transfer ownership without deleting cloud resources before deploying.
 
 ### State and CI
 

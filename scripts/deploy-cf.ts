@@ -51,7 +51,7 @@ export async function deployCloudflare(options: {
   root: string;
   env: NodeJS.ProcessEnv;
   dryRun?: boolean;
-  existing?: boolean;
+  create?: boolean;
   run?: Runner;
   fetcher?: typeof fetch;
   log?: (message: string) => void;
@@ -83,8 +83,10 @@ export async function deployCloudflare(options: {
   const matches = databases.filter((d) => d.name === databaseName);
   if (matches.length > 1) throw new Error("Ambiguous D1 database name; refusing deployment");
   let databaseId = matches.length ? provisionedId(matches[0]) : undefined;
-  if (!databaseId && options.existing)
-    throw new Error("Existing D1 database not found; refusing to create a replacement");
+  if (!databaseId && !options.create)
+    throw new Error(
+      `D1 database "${databaseName}" not found in account ${authentication.accountId}. Check the target. For a new installation only, use --create (make: CREATE_D1=1).`,
+    );
   const mode = env.EGRESS_MODE ?? "native";
   const build = (id: string) => {
     const buildEnv: NodeJS.ProcessEnv = {
@@ -191,13 +193,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     options: {
       "env-file": { type: "string", default: ".env.cloudflare" },
       "dry-run": { type: "boolean" },
-      existing: { type: "boolean" },
+      create: { type: "boolean" },
       help: { type: "boolean" },
     },
   });
   if (values.help)
     console.log(
-      "pnpm deploy:cf [--dry-run] [--existing] [--env-file path]\nBuild, discover/create D1, migrate, bootstrap and deploy via cf. --existing refuses to create a missing database. --dry-run only reads cloud metadata and validates packaging.",
+      "pnpm deploy:cf [--dry-run] [--create] [--env-file path]\nBuild, migrate, bootstrap and deploy via cf. Requires an existing D1 database unless --create is supplied. --dry-run only reads cloud metadata and validates packaging.",
     );
   else {
     let env: NodeJS.ProcessEnv | undefined;
@@ -208,7 +210,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
         root,
         env,
         dryRun: values["dry-run"],
-        existing: values.existing,
+        create: values.create,
       });
     } catch (error) {
       let message = error instanceof Error ? error.message : "Deployment failed";
