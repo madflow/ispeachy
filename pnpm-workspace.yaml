@@ -17,7 +17,7 @@ minimumReleaseAgeExclude:
   - better-auth@1.7.13
 # Remove the overrides when the upstream dependencies resolve patched versions.
 overrides:
-  cross-spawn@^7.0.0: 7.1.2
+  cross-spawn@^7.0.0: 8.0.0
   miniflare@4.20260730.0>sharp: 0.35.6
   "miniflare>undici@>=7.28.0 <7.30.5": 7.30.5
   # VitePress 1.6.4 still pins Vite 5; its Vue plugin supports Vite 6.
