@@ -193,8 +193,8 @@ catalogs:
       specifier: 5.20261217.1
       version: 5.20261217.1
     '@fontsource-variable/figtree':
-      specifier: 5.3.1
-      version: 5.3.1
+      specifier: 6.0.0
+      version: 6.0.0
     '@hono/node-server':
       specifier: 2.2.0
       version: 2.2.0
@@ -426,7 +426,7 @@ importers:
     dependencies:
       '@fontsource-variable/figtree':
         specifier: 'catalog:'
-        version: 5.3.1
+        version: 6.0.0
       '@hono/node-server':
         specifier: 'catalog:'
         version: 2.2.0(hono@5.0.4)
@@ -1535,8 +1535,8 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
-  '@fontsource-variable/figtree@5.3.1':
-    resolution: {integrity: sha512-TIXA8zIYPrUg5Vk3dNvKxRcQdUxx8rXs4UWPg6/YCb1C5WhxQjsVc9KUMRAtyjiD1+Q7MZi13/34AbGTJWkiLw==}
+  '@fontsource-variable/figtree@6.0.0':
+    resolution: {integrity: sha512-fJjZUuNjKa3b/zyJzZC6+47M28sVtfJbaQjHziDSazPwhd+YpV9M967ygkPwVSvm6KHoZWBLG1aOruprrYh2Iw==}
 
   '@hono/node-server@2.2.0':
     resolution: {integrity: sha512-eRiJ2DMgLE5RPSUmU/MApJpXf5TqK3RnGdqXldPExzX/90FdXN4o92r4TDSXowMSEJ6HSNJB6XfBiuiGsqdP4g==}
@@ -5992,7 +5992,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
-  '@fontsource-variable/figtree@5.3.1': {}
+  '@fontsource-variable/figtree@6.0.0': {}
 
   '@hono/node-server@2.2.0(hono@5.0.4)':
     dependencies:
