@@ -1,11 +1,22 @@
 {
+  "assignees": ["madflow"],
   "extends": ["config:recommended"],
-  "rangeStrategy": "pin",
-  "enabledManagers": ["npm", "dockerfile", "github-actions"],
+  "internalChecksFilter": "strict",
+  "labels": ["dependencies"],
+  "lockFileMaintenance": {
+    "automerge": false,
+    "enabled": false
+  },
+  "minimumReleaseAge": "2 days",
+  "osvVulnerabilityAlerts": true,
   "packageRules": [
     {
-      "matchPackageNames": ["node"],
-      "allowedVersions": ">=26.12.1"
+      "automerge": false,
+      "matchPackageNames": ["*"]
     }
-  ]
+  ],
+  "prConcurrentLimit": 3,
+  "prHourlyLimit": 1,
+  "rangeStrategy": "bump",
+  "timezone": "Europe/Berlin"
 }
