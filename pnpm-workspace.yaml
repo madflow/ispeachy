@@ -40,7 +40,7 @@ permissions:
 catalog:
   "@base-ui/react": 1.10.0
   "@cloudflare/vite-plugin": 2.2.2
-  "@cloudflare/workers-types": 5.20261217.1
+  "@cloudflare/workers-types": 5.20261227.1
   "@fontsource-variable/figtree": 6.0.0
   "@hono/node-server": 2.2.0
   "@playwright/test": 1.66.1
