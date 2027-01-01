@@ -253,8 +253,8 @@ catalogs:
       specifier: 0.45.4
       version: 0.45.4
     hono:
-      specifier: 5.0.6
-      version: 5.0.6
+      specifier: 5.0.7
+      version: 5.0.7
     ipaddr.js:
       specifier: 2.5.0
       version: 2.5.0
@@ -429,7 +429,7 @@ importers:
         version: 6.0.0
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.2.0(hono@5.0.6)
+        version: 2.2.0(hono@5.0.7)
       '@ispeachy/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -468,7 +468,7 @@ importers:
         version: 0.45.4(@cloudflare/workers-types@5.20261227.1)(@opentelemetry/api@1.9.1)(@types/better-sqlite3@9.6.0)(better-sqlite3@13.2.0)(kysely@0.29.9)
       hono:
         specifier: 'catalog:'
-        version: 5.0.6
+        version: 5.0.7
       lucide-react:
         specifier: 'catalog:'
         version: 1.95.0(@types/react@19.3.4)(react@19.3.1)
@@ -3818,8 +3818,8 @@ packages:
   hast-util-whitespace@3.0.0:
     resolution: {integrity: sha512-88JUN06ipLwsnv+dVn+OIYOvAuvBMy/Qoi6O7mQHxdPXpjy+Cd6xRkWwux7DKO+4sYILtLBRIKgsdpS2gQc7qw==}
 
-  hono@5.0.6:
-    resolution: {integrity: sha512-1mYlei4WmYX7vg/+hN1Ok4MLmC2U6quQBOG4xBfwVIuAzmfWMckdF8N7oNqRNZrsGLF7iuhMvvxt660gf/C5SQ==}
+  hono@5.0.7:
+    resolution: {integrity: sha512-YZ0M/t5liB3gN9ik2qzVucEixBVRT/Yv3RL4WrQH+LHD1Bkxk3GKaHJ+eAj+4LtLq+2rA1Ce2tsaO2pNW3e5nQ==}
     engines: {node: '>=22.12.0'}
 
   hookable@5.5.3:
@@ -5824,9 +5824,9 @@ snapshots:
 
   '@fontsource-variable/figtree@6.0.0': {}
 
-  '@hono/node-server@2.2.0(hono@5.0.6)':
+  '@hono/node-server@2.2.0(hono@5.0.7)':
     dependencies:
-      hono: 5.0.6
+      hono: 5.0.7
 
   '@iconify-json/simple-icons@1.2.106':
     dependencies:
@@ -7699,7 +7699,7 @@ snapshots:
     dependencies:
       '@types/hast': 3.0.5
 
-  hono@5.0.6: {}
+  hono@5.0.7: {}
 
   hookable@5.5.3: {}
 
